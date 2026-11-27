@@ -86,4 +86,22 @@ describe("Bank annual-report extraction", () => {
     expect(facts.cet1Ratio?.value).toBe(0.2401);
     expect(facts.netLoans?.value).toBe(1705172000000);
   });
+
+  it("returns null instead of fabricating fallback locators when text does not match", () => {
+    const facts = extractJpmBankFacts(
+      [
+        {
+          section: "item_15_exhibits",
+          text: "Unrelated text with no financial figures.",
+        },
+      ],
+      {
+        CET1Ratio: 0.146,
+        NIM: 0.025,
+      },
+    );
+
+    expect(facts.cet1Ratio).toBeNull();
+    expect(facts.nim).toBeNull();
+  });
 });

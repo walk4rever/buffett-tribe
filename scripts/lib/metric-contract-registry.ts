@@ -1,4 +1,4 @@
-export type MetricStatus = "已实现" | "部分" | "缺失" | "排除";
+export type MetricStatus = "纳入" | "排除";
 
 export type DataRequirement = {
   alternatives?: string[][];
@@ -33,7 +33,6 @@ export type MetricContractRow = {
   formulaOrRule: string;
   source: string;
   status: MetricStatus;
-  gap: string;
   detail: string;
 };
 
@@ -78,7 +77,7 @@ export function assertMetricContract(
       "formulaOrRule",
       "source",
       "status",
-      "gap",
+      "detail",
     ] as const) {
       if (!metric[field]?.trim?.()) {
         throw new Error(
@@ -86,8 +85,8 @@ export function assertMetricContract(
         );
       }
     }
-    if (metric.status === "排除") {
-      throw new Error(`Excluded metric leaked into contract: ${metric.name}`);
+    if (metric.status !== "纳入") {
+      throw new Error(`Excluded or invalid metric leaked into contract: ${metric.name} (${metric.status})`);
     }
     if (!metric.roles.length) {
       throw new Error(`Metric contract has no validation role: ${metric.name}`);
@@ -201,6 +200,8 @@ export function parseMetricContract(markdown: string): MetricContractRow[] {
   let section: MetricContractRow["section"] | null = null;
   let subsection: string | null = null;
   let isIndustrySection = false;
+  let currentTableHeader: string[] | null = null;
+  let seenSeparator = false;
 
   for (const line of markdown.split("\n")) {
     if (line.startsWith("## ")) {
@@ -208,6 +209,8 @@ export function parseMetricContract(markdown: string): MetricContractRow[] {
       section = sectionByHeading[heading] ?? null;
       isIndustrySection = heading === "八、行业专属指标";
       subsection = null;
+      currentTableHeader = null;
+      seenSeparator = false;
       continue;
     }
     if (line.startsWith("### ")) {
@@ -216,20 +219,84 @@ export function parseMetricContract(markdown: string): MetricContractRow[] {
         section = subsectionByHeading[heading] ?? section;
         subsection = heading;
       }
+      currentTableHeader = null;
+      seenSeparator = false;
       continue;
     }
-    if (!section || !line.startsWith("|") || line.startsWith("| ---")) continue;
+    if (!section) continue;
+    if (!line.startsWith("|")) {
+      currentTableHeader = null;
+      seenSeparator = false;
+      continue;
+    }
 
     const cells = line
       .split("|")
       .slice(1, -1)
       .map((cell) => cell.trim());
-    if (!cells.length || ["指标", "修饰符", "分类"].includes(cells[0])) continue;
+    if (!cells.length) continue;
 
-    const status = cells.find((cell): cell is MetricStatus =>
-      ["已实现", "部分", "缺失", "排除"].includes(cell),
-    );
-    if (!status) continue;
+    if (line.startsWith("| ---")) {
+      if (!currentTableHeader) {
+        throw new Error(
+          `Missing Markdown table header before separator in section ${subsection ?? section}: ${line}`,
+        );
+      }
+      if (cells.length !== currentTableHeader.length) {
+        throw new Error(
+          `Table separator column count mismatch in section ${subsection ?? section}: expected ${currentTableHeader.length}, got ${cells.length}`,
+        );
+      }
+      seenSeparator = true;
+      continue;
+    }
+
+    if (!currentTableHeader) {
+      if (!["指标", "修饰符", "内部事实键"].includes(cells[0])) {
+        throw new Error(
+          `Table in section ${subsection ?? section} is missing a valid header row: ${line}`,
+        );
+      }
+      if (cells[0] !== "内部事实键") {
+        const expectedCols = section === "modifier" ? 4 : 5;
+        if (
+          cells.length !== expectedCols ||
+          cells[expectedCols - 2] !== "范围" ||
+          cells[expectedCols - 1] !== "口径与边界约束"
+        ) {
+          throw new Error(
+            `Unexpected metric table header in section ${subsection ?? section}: expected ${expectedCols} columns ending with [范围, 口径与边界约束], got [${cells.join(", ")}]`,
+          );
+        }
+      }
+      currentTableHeader = cells;
+      seenSeparator = false;
+      continue;
+    }
+
+    if (!seenSeparator) {
+      throw new Error(
+        `Missing Markdown separator row after table header in section ${subsection ?? section}: ${line}`,
+      );
+    }
+
+    if (cells.length !== currentTableHeader.length) {
+      throw new Error(
+        `Column count mismatch in section ${subsection ?? section} for row "${cells[0] ?? line}": expected ${currentTableHeader.length}, got ${cells.length}`,
+      );
+    }
+
+    if (currentTableHeader[0] === "内部事实键") {
+      continue;
+    }
+
+    const statusCell = cells[cells.length - 2];
+    if (statusCell !== "纳入" && statusCell !== "排除") {
+      throw new Error(
+        `Invalid contract scope "${statusCell}" for metric "${cells[0]}" in section ${subsection ?? section} (expected "纳入" or "排除")`,
+      );
+    }
+    const status: MetricStatus = statusCell;
 
     if (section === "modifier") {
       rows.push({
@@ -240,8 +307,7 @@ export function parseMetricContract(markdown: string): MetricContractRow[] {
         formulaOrRule: cells[1] ?? "",
         source: "company disclosure",
         status,
-        gap: cells[3] ?? "",
-        detail: cells[4] ?? "",
+        detail: cells[3] ?? "",
       });
     } else {
       const isDerived =
@@ -254,8 +320,7 @@ export function parseMetricContract(markdown: string): MetricContractRow[] {
         formulaOrRule: cells[1] ?? "",
         source: isDerived ? `inputs:${cells[2] ?? ""}` : cells[2] ?? "",
         status,
-        gap: cells[4] ?? "",
-        detail: cells[5] ?? "",
+        detail: cells[4] ?? "",
       });
     }
   }

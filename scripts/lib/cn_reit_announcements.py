@@ -16,7 +16,13 @@ FUND_PDF_BASE = "https://pdf.dfcfw.com/pdf/H2"
 ANNUAL_TITLE_RE = re.compile(r"(\d{4})年年度报告$")
 
 
+def is_cn_reit_code(code: str) -> bool:
+    return code.startswith(("508", "180"))
+
+
 def find_cn_reit_annual_reports(code: str, from_year: int) -> list[dict]:
+    if not is_cn_reit_code(code):
+        return []
     df = ak.fund_announcement_report_em(symbol=code)
     reports: list[dict] = []
     seen_years: set[int] = set()

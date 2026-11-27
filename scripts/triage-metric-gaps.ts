@@ -79,10 +79,36 @@ function recommendation(row: MatrixRow): {
   priority: TriageRow["priority"];
   action: string;
 } {
-  if (row.validationStatus === "EXEMPT") {
+  if (
+    row.validationStatus === "EXEMPT" &&
+    /\[years=[\d,]+\|source=[^|\]]+\|locator=[^\]]+\]/.test(
+      row.evidence ?? "",
+    ) &&
+    ["not_disclosed", "not_occurred", "not_applicable"].includes(
+      row.gapDisposition,
+    )
+  ) {
     return {
       priority: "CLOSED",
       action: "evidence_classified",
+    };
+  }
+  if (row.gapDisposition === "weak_evidence") {
+    return {
+      priority: "P0",
+      action: "replace_weak_extractor_evidence",
+    };
+  }
+  if (row.gapDisposition === "mapping_gap") {
+    return {
+      priority: "P0",
+      action: "fix_canonical_or_note_mapping",
+    };
+  }
+  if (row.gapDisposition === "definition_gap") {
+    return {
+      priority: "P0",
+      action: "align_metric_definition_and_derivation",
     };
   }
   if (row.validationStatus === "PARTIAL") {

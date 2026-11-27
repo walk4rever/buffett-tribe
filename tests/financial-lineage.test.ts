@@ -24,6 +24,31 @@ describe("financial lineage classification", () => {
         mappingRule: "derived:Revenue-CostOfRevenue",
       }),
     ).toBe("pipeline");
+    expect(
+      classifyFinancialLineage({
+        sourceKind: "10k",
+        mappingRule:
+          "annual-report-extractor:jpm-10k-annual-report-v1|source=src_1|section=item_7_mda|locator=CET1@120|artifact=sha256",
+      }),
+    ).toBe("pipeline");
+  });
+
+  it("downgrades fallback and label-free extractor citations to weak_evidence", () => {
+    for (const mappingRule of [
+      "annual-report-extractor:jpm-10k-annual-report-v1|source=src_1|section=item_15_exhibits|locator=CET1:reported@table|artifact=section_preview",
+      "annual-report-extractor:picc-group-annual-report-v1|source=src_2|section=comparative_financial_statements|locator=保险服务收入:comparative_table|artifact=section_preview",
+      "annual-report-extractor:jpm-10k-annual-report-v1|source=src_1|section=item_7_mda|locator=NIM:2.50%@840|artifact=sha256",
+    ]) {
+      expect(
+        classifyFinancialLineage({
+          sourceKind: "10k",
+          mappingRule,
+        }),
+      ).toBe("weak_evidence");
+    }
+    expect(
+      combineFinancialLineage(["pipeline", "weak_evidence"]),
+    ).toBe("weak_evidence");
   });
 
   it("rejects manually curated fact files", () => {

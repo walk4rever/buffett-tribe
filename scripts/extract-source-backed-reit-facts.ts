@@ -20,11 +20,11 @@ import type {
   FilingTextSection,
 } from "./lib/insurance-annual-report-extractor";
 
-const EXTRACTOR_VERSION_BY_TICKER: Record<string, string> = {
-  SPG: "spg-10k-v1",
-  "508000.SS": "cn-public-reit-annual-report-v1",
-  "0823.HK": "link-reit-annual-report-v1",
-};
+function extractorVersionForMarket(market: string | null): string {
+  if (market === "us") return "us-reit-10k-v1";
+  if (market === "hk") return "hk-reit-annual-report-v1";
+  return "cn-public-reit-annual-report-v1";
+}
 
 function getArg(flag: string) {
   const args = process.argv.slice(2);
@@ -63,13 +63,7 @@ export async function extractTicker(
   });
   if (!entity) throw new Error(`Entity not found: ${ticker}`);
 
-  const extractorVersion =
-    EXTRACTOR_VERSION_BY_TICKER[ticker] ??
-    (entity.market === "us"
-      ? "us-reit-10k-v1"
-      : entity.market === "hk"
-        ? "hk-reit-annual-report-v1"
-        : "cn-public-reit-annual-report-v1");
+  const extractorVersion = extractorVersionForMarket(entity.market);
   const sourceKind =
     entity.market === "us"
       ? "10k"
@@ -78,18 +72,23 @@ export async function extractTicker(
         : "cn-annual-report";
 
   const dilutedSharesByYear = new Map<number, number>();
+  const periodEndByYear = new Map<number, Date>();
   const existingShareRows = await db.financial.findMany({
     where: {
       entityId: entity.id,
       periodType: "FY",
-      lineItem: { in: ["WeightedAverageSharesDiluted", "CommonSharesOutstanding"] },
+      lineItem: { in: ["WeightedAverageSharesDiluted", "CommonSharesOutstanding", "Revenue", "TotalAssets"] },
     },
     select: { periodEnd: true, lineItem: true, value: true },
   });
   for (const row of existingShareRows) {
-    if (row.value == null) continue;
     const year = row.periodEnd.getUTCFullYear();
-    if (row.lineItem === "WeightedAverageSharesDiluted" || !dilutedSharesByYear.has(year)) {
+    periodEndByYear.set(year, row.periodEnd);
+    if (row.value == null) continue;
+    if (
+      row.lineItem === "WeightedAverageSharesDiluted" ||
+      (row.lineItem === "CommonSharesOutstanding" && !dilutedSharesByYear.has(year))
+    ) {
       dilutedSharesByYear.set(year, Number(row.value));
     }
   }
@@ -115,16 +114,16 @@ export async function extractTicker(
     orderBy: { periodYear: "asc" },
   });
   const expectedYears = toYear - fromYear + 1;
-  if (ticker !== "0823.HK" && sources.length < expectedYears) {
+  if (entity.market !== "hk" && sources.length < expectedYears) {
     throw new Error(
-      `Expected ${expectedYears} onboarded 10-K sources, got ${sources.length}`,
+      `Expected ${expectedYears} onboarded annual report sources, got ${sources.length}`,
     );
   }
 
-  if (ticker === "0823.HK") {
+  if (entity.market === "hk") {
     const source = sources.at(-1);
     if (!source?.periodYear) {
-      throw new Error("No onboarded Link REIT annual report found");
+      throw new Error(`No onboarded HK REIT annual report found for ${ticker}`);
     }
     const texts: FilingTextSection[] = [];
     for (const section of source.sections) {
@@ -132,67 +131,65 @@ export async function extractTicker(
       if (text.trim()) texts.push({ section: section.section, text });
     }
     const series = extractLinkReitSeriesFacts(texts);
-    if (series.noi.length !== 5 || series.occupancy.length !== 5) {
-      throw new Error(
-        `Link REIT five-year series unresolved: NOI=${series.noi.length}, occupancy=${series.occupancy.length}`,
-      );
+    if (series.noi.length === 5 && series.occupancy.length === 5) {
+      const evidenceFor = (fact: EvidenceValue) => {
+        const section = source.sections.find(
+          (candidate) => candidate.section === fact.section,
+        );
+        return [
+          extractorVersion,
+          `source=${source.id}`,
+          `section=${fact.section}`,
+          `locator=${fact.locator}`,
+          `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
+        ].join("|");
+      };
+      const rows: Prisma.FinancialCreateManyInput[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        const fyYear = source.periodYear + 1 - index;
+        const periodEnd =
+          periodEndByYear.get(fyYear) ??
+          new Date(`${fyYear}-03-31T00:00:00.000Z`);
+        const noiFact = series.noi[index];
+        const occupancyFact = series.occupancy[index];
+        rows.push(
+          {
+            entityId: entity.id,
+            sourceId: source.id,
+            periodEnd,
+            periodType: "FY",
+            lineItem: "NOI",
+            value: noiFact.value * 1_000_000,
+            unit: "HKD",
+            mappingRule: `annual-report-extractor:${evidenceFor(noiFact)}`,
+            confidence: 1,
+          },
+          {
+            entityId: entity.id,
+            sourceId: source.id,
+            periodEnd,
+            periodType: "FY",
+            lineItem: "Occupancy",
+            value: occupancyFact.value,
+            unit: "ratio",
+            mappingRule: `annual-report-extractor:${evidenceFor(
+              occupancyFact,
+            )}`,
+            confidence: 1,
+          },
+        );
+        console.log(
+          `${ticker} FY${fyYear}: NOI=${noiFact.value} occupancy=${occupancyFact.value.toFixed(3)}`,
+        );
+      }
+      if (apply) {
+        await upsertFinancialRows(db, rows, { skipInterimGc: true });
+      }
+      return;
     }
-    const evidenceFor = (fact: EvidenceValue) => {
-      const section = source.sections.find(
-        (candidate) => candidate.section === fact.section,
-      );
-      return [
-        extractorVersion,
-        `source=${source.id}`,
-        `section=${fact.section}`,
-        `locator=${fact.locator}`,
-        `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
-      ].join("|");
-    };
-    const rows: Prisma.FinancialCreateManyInput[] = [];
-    for (let index = 0; index < 5; index += 1) {
-      const periodEnd = new Date(
-        `${source.periodYear + 1 - index}-03-31T00:00:00.000Z`,
-      );
-      const noiFact = series.noi[index];
-      const occupancyFact = series.occupancy[index];
-      rows.push(
-        {
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem: "NOI",
-          value: noiFact.value * 1_000_000,
-          unit: "HKD",
-          mappingRule: `annual-report-extractor:${evidenceFor(noiFact)}`,
-          confidence: 1,
-        },
-        {
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem: "Occupancy",
-          value: occupancyFact.value,
-          unit: "ratio",
-          mappingRule: `annual-report-extractor:${evidenceFor(
-            occupancyFact,
-          )}`,
-          confidence: 1,
-        },
-      );
-      console.log(
-        `${ticker} FY${source.periodYear + 1 - index}: NOI=${noiFact.value} occupancy=${occupancyFact.value.toFixed(3)}`,
-      );
-    }
-    if (apply) {
-      await upsertFinancialRows(db, rows, { skipInterimGc: true });
-    }
-    return;
   }
 
-  if (ticker === "508000.SS") {
+  if (entity.market === "cn") {
     const evidenceFor = (
       sourceId: string,
       fact: EvidenceValue,
@@ -446,11 +443,8 @@ export async function extractTicker(
       ].join("|");
     };
     const periodEnd =
-      ticker === "0823.HK"
-        ? new Date(
-            `${sourceYear + 1}-03-31T00:00:00.000Z`,
-          )
-        : new Date(`${sourceYear}-12-31T00:00:00.000Z`);
+      periodEndByYear.get(sourceYear) ??
+      new Date(`${sourceYear}-12-31T00:00:00.000Z`);
     let rows: Prisma.FinancialCreateManyInput[] = [];
     let logMessage = "";
 

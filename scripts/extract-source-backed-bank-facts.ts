@@ -43,11 +43,11 @@ const BANK_FACTS_PATH = path.join(
   "bank-verified-facts.json",
 );
 
-const EXTRACTOR_VERSION_BY_TICKER: Record<string, string> = {
-  JPM: "jpm-10k-annual-report-v1",
-  "600036.SS": "cmb-cn-annual-report-v1",
-  "2388.HK": "bochk-hk-annual-report-v1",
-};
+function extractorVersionForMarket(market: string | null): string {
+  if (market === "us") return "us-10k-bank-report-v1";
+  if (market === "hk") return "hk-annual-bank-report-v1";
+  return "cn-annual-bank-report-v1";
+}
 
 function getArg(flag: string): string | undefined {
   const args = process.argv.slice(2);
@@ -61,7 +61,7 @@ async function sectionText(section: {
   textArtifact: { publicUrl: string | null; sha256: string } | null;
 }): Promise<string> {
   const stored = section.content || section.contentPreview || "";
-  if (!section.textArtifact?.publicUrl || stored.length >= 9_000) {
+  if (!section.textArtifact?.publicUrl) {
     return stored;
   }
   try {
@@ -69,18 +69,19 @@ async function sectionText(section: {
     if (!response.ok) {
       return stored;
     }
-    return await response.text();
+    const fetched = await response.text();
+    return fetched.length >= stored.length ? fetched : stored;
   } catch {
     return stored;
   }
 }
 
-function unitFor(lineItem: string, market: string | null, ticker: string): string {
+function unitFor(lineItem: string, market: string | null): string {
   if (lineItem.endsWith("Ratio") || lineItem === "ProvisionCoverage" || lineItem === "NIM") {
     return "ratio";
   }
   if (market === "us") return "USD";
-  if (market === "hk" || ticker.startsWith("2388")) return "HKD";
+  if (market === "hk") return "HKD";
   return "CNY";
 }
 
@@ -89,7 +90,7 @@ export async function extractBankTicker(
   fromYear: number,
   toYear: number,
   apply: boolean,
-  verifiedFacts: BankVerifiedFact[],
+  verifiedFacts: BankVerifiedFact[] = [],
 ) {
   const bare = ticker.replace(/\.(SS|SZ)$/, "");
   const entity = await db.entity.findFirst({
@@ -101,13 +102,7 @@ export async function extractBankTicker(
   });
   if (!entity) throw new Error(`Entity not found: ${ticker}`);
 
-  const extractorVersion =
-    EXTRACTOR_VERSION_BY_TICKER[ticker] ??
-    (entity.market === "us"
-      ? "us-10k-bank-report-v1"
-      : entity.market === "hk"
-        ? "hk-annual-bank-report-v1"
-        : "cn-annual-bank-report-v1");
+  const extractorVersion = extractorVersionForMarket(entity.market);
 
   const existingFinancials = await db.financial.findMany({
     where: {
@@ -144,7 +139,7 @@ export async function extractBankTicker(
     where: {
       filerEntityId: entity.id,
       kind: sourceKind,
-      periodYear: { gte: fromYear, lte: toYear },
+      periodYear: { gte: fromYear },
     },
     select: {
       id: true,
@@ -161,121 +156,201 @@ export async function extractBankTicker(
     orderBy: { periodYear: "asc" },
   });
 
+  const textsBySourceId = new Map<string, FilingTextSection[]>();
+  await Promise.all(
+    sources.map(async (source) => {
+      const loaded = await Promise.all(
+        source.sections.map(async (section) => ({
+          section: section.section,
+          text: await sectionText(section),
+        })),
+      );
+      textsBySourceId.set(
+        source.id,
+        loaded.filter((item) => item.text.trim().length > 0),
+      );
+    }),
+  );
+
   const totalRows: Prisma.FinancialCreateManyInput[] = [];
 
-  for (const source of sources) {
-    if (!source.periodYear) continue;
+  for (let targetYear = fromYear; targetYear <= toYear; targetYear++) {
     const factEntry = verifiedFacts.find(
       (f) =>
         (f.ticker === ticker || f.ticker === bare) &&
-        f.sourcePeriodYear === source.periodYear,
+        f.periodEnd.startsWith(`${targetYear}-`),
     );
     const verifiedValues = factEntry?.values ?? {};
 
-    const texts: FilingTextSection[] = [];
-    for (const section of source.sections) {
-      const text = await sectionText(section);
-      if (text.trim()) texts.push({ section: section.section, text });
-    }
-
-    let facts: BankReportFacts;
-    if (entity.market === "us") {
-      facts = extractJpmBankFacts(texts, verifiedValues);
-    } else if (entity.market === "cn") {
-      facts = extractCmbBankFacts(texts, verifiedValues);
-    } else {
-      facts = extractBochkBankFacts(texts, verifiedValues);
-    }
-
-    const dbFin = finByYear.get(source.periodYear) ?? {};
-    const anchorEvidence =
-      facts.loanLossAllowance ??
-      facts.nonPerformingLoans ??
-      facts.nonPerformingLoanRatio ??
-      facts.provisionCoverage ??
-      facts.nim ??
-      facts.cet1Ratio;
-
-    if (anchorEvidence) {
-      const netLoansVal = facts.netLoans?.value ?? dbFin.NetLoans;
-      const allowanceVal = facts.loanLossAllowance?.value ?? dbFin.LoanLossAllowance;
-      if (!facts.grossLoans && dbFin.GrossLoans == null && netLoansVal && allowanceVal) {
-        facts.grossLoans = {
-          value: netLoansVal + allowanceVal,
-          section: anchorEvidence.section,
-          locator: "derived:NetLoans+LoanLossAllowance",
-          snippet: `Derived GrossLoans = NetLoans (${netLoansVal}) + LoanLossAllowance (${allowanceVal})`,
+    const candidateSources = [...sources]
+      .filter(
+        (s) =>
+          (s.periodYear ?? 0) >= targetYear &&
+          (textsBySourceId.get(s.id)?.length ?? 0) > 0,
+      )
+      .sort((a, b) => {
+        const rank = (s: typeof a) => {
+          if (factEntry && s.periodYear === factEntry.sourcePeriodYear) return 0;
+          if (s.periodYear === targetYear) return 1;
+          return 2 + (s.periodYear ?? 9999) - targetYear;
         };
+        return rank(a) - rank(b);
+      });
+
+    if (candidateSources.length === 0) continue;
+
+    const matchedByLineItem = new Map<
+      string,
+      { ev: EvidenceValue; source: (typeof sources)[number] }
+    >();
+
+    for (const source of candidateSources) {
+      const texts = textsBySourceId.get(source.id) ?? [];
+      let facts: BankReportFacts;
+      if (entity.market === "us") {
+        facts = extractJpmBankFacts(texts, verifiedValues);
+      } else if (entity.market === "cn") {
+        facts = extractCmbBankFacts(texts, verifiedValues);
+      } else {
+        facts = extractBochkBankFacts(texts, verifiedValues);
       }
-      const grossLoansVal = facts.grossLoans?.value ?? dbFin.GrossLoans;
-      const nplRatioVal = facts.nonPerformingLoanRatio?.value;
-      if (!facts.nonPerformingLoans && dbFin.NonPerformingLoans == null && grossLoansVal && nplRatioVal) {
-        facts.nonPerformingLoans = {
-          value: Math.round(grossLoansVal * nplRatioVal),
-          section: anchorEvidence.section,
-          locator: "derived:GrossLoans*NonPerformingLoanRatio",
-          snippet: `Derived NonPerformingLoans = GrossLoans (${grossLoansVal}) * NonPerformingLoanRatio (${nplRatioVal})`,
-        };
-      }
-      const nplVal = facts.nonPerformingLoans?.value ?? dbFin.NonPerformingLoans;
-      if (!facts.nonPerformingLoanRatio && nplVal && grossLoansVal) {
-        facts.nonPerformingLoanRatio = {
-          value: Number((nplVal / grossLoansVal).toFixed(4)),
-          section: anchorEvidence.section,
-          locator: "derived:NonPerformingLoans/GrossLoans",
-          snippet: `Derived NonPerformingLoanRatio = NonPerformingLoans (${nplVal}) / GrossLoans (${grossLoansVal})`,
-        };
+
+      const factMappings: Array<[string, EvidenceValue | null | undefined]> = [
+        ["GrossLoans", facts.grossLoans],
+        ["NetLoans", facts.netLoans],
+        ["LoanLossAllowance", facts.loanLossAllowance],
+        ["NonPerformingLoans", facts.nonPerformingLoans],
+        ["NetInterestIncome", facts.netInterestIncome],
+        ["ProvisionForCreditLosses", facts.provisionForCreditLosses],
+        ["NonPerformingLoanRatio", facts.nonPerformingLoanRatio],
+        ["ProvisionCoverage", facts.provisionCoverage],
+        ["EarningAssets", facts.earningAssets],
+        ["NIM", facts.nim],
+        ["CET1Ratio", facts.cet1Ratio],
+      ];
+
+      for (const [lineItem, ev] of factMappings) {
+        if (ev && !matchedByLineItem.has(lineItem)) {
+          matchedByLineItem.set(lineItem, { ev, source });
+        }
       }
     }
 
-    const evidenceFor = (evidence: EvidenceValue) => {
-      const section = source.sections.find(
-        (candidate) => candidate.section === evidence.section,
-      );
-      return [
-        extractorVersion,
-        `source=${source.id}`,
-        `section=${evidence.section}`,
-        `locator=${evidence.locator}`,
-        `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
-      ].join("|");
-    };
+    const dbFin = finByYear.get(targetYear) ?? {};
+    const anchor =
+      matchedByLineItem.get("LoanLossAllowance") ??
+      matchedByLineItem.get("NonPerformingLoans") ??
+      matchedByLineItem.get("NonPerformingLoanRatio") ??
+      matchedByLineItem.get("ProvisionCoverage") ??
+      matchedByLineItem.get("NIM") ??
+      matchedByLineItem.get("CET1Ratio");
+
+    if (anchor) {
+      const netLoansVal =
+        matchedByLineItem.get("NetLoans")?.ev.value ?? dbFin.NetLoans;
+      const allowanceVal =
+        matchedByLineItem.get("LoanLossAllowance")?.ev.value ??
+        dbFin.LoanLossAllowance;
+      if (
+        !matchedByLineItem.has("GrossLoans") &&
+        dbFin.GrossLoans == null &&
+        netLoansVal &&
+        allowanceVal
+      ) {
+        matchedByLineItem.set("GrossLoans", {
+          ev: {
+            value: netLoansVal + allowanceVal,
+            section: anchor.ev.section,
+            locator: "derived:NetLoans+LoanLossAllowance",
+            snippet: `Derived GrossLoans = NetLoans (${netLoansVal}) + LoanLossAllowance (${allowanceVal})`,
+          },
+          source: anchor.source,
+        });
+      }
+      const grossLoansVal =
+        matchedByLineItem.get("GrossLoans")?.ev.value ?? dbFin.GrossLoans;
+      const nplRatioVal = matchedByLineItem.get("NonPerformingLoanRatio")?.ev.value;
+      if (
+        !matchedByLineItem.has("NonPerformingLoans") &&
+        dbFin.NonPerformingLoans == null &&
+        grossLoansVal &&
+        nplRatioVal
+      ) {
+        matchedByLineItem.set("NonPerformingLoans", {
+          ev: {
+            value: Math.round(grossLoansVal * nplRatioVal),
+            section: anchor.ev.section,
+            locator: "derived:GrossLoans*NonPerformingLoanRatio",
+            snippet: `Derived NonPerformingLoans = GrossLoans (${grossLoansVal}) * NonPerformingLoanRatio (${nplRatioVal})`,
+          },
+          source: anchor.source,
+        });
+      }
+      const nplVal =
+        matchedByLineItem.get("NonPerformingLoans")?.ev.value ??
+        dbFin.NonPerformingLoans;
+      if (
+        !matchedByLineItem.has("NonPerformingLoanRatio") &&
+        nplVal &&
+        grossLoansVal
+      ) {
+        matchedByLineItem.set("NonPerformingLoanRatio", {
+          ev: {
+            value: Number((nplVal / grossLoansVal).toFixed(4)),
+            section: anchor.ev.section,
+            locator: "derived:NonPerformingLoans/GrossLoans",
+            snippet: `Derived NonPerformingLoanRatio = NonPerformingLoans (${nplVal}) / GrossLoans (${grossLoansVal})`,
+          },
+          source: anchor.source,
+        });
+      }
+      if (!matchedByLineItem.has("ProvisionCoverage") && allowanceVal && nplVal) {
+        matchedByLineItem.set("ProvisionCoverage", {
+          ev: {
+            value:
+              verifiedValues.ProvisionCoverage ??
+              Number((allowanceVal / nplVal).toFixed(6)),
+            section: anchor.ev.section,
+            locator: "derived:LoanLossAllowance/NonPerformingLoans",
+            snippet: `Derived ProvisionCoverage = LoanLossAllowance (${allowanceVal}) / NonPerformingLoans (${nplVal})`,
+          },
+          source: anchor.source,
+        });
+      }
+    }
 
     const periodEnd = factEntry
       ? new Date(`${factEntry.periodEnd}T00:00:00.000Z`)
-      : periodEndByYear.get(source.periodYear) ?? new Date(`${source.periodYear}-12-31T00:00:00.000Z`);
-
-    const factMappings: Array<[string, EvidenceValue | null | undefined]> = [
-      ["GrossLoans", facts.grossLoans],
-      ["NetLoans", facts.netLoans],
-      ["LoanLossAllowance", facts.loanLossAllowance],
-      ["NonPerformingLoans", facts.nonPerformingLoans],
-      ["NetInterestIncome", facts.netInterestIncome],
-      ["NonPerformingLoanRatio", facts.nonPerformingLoanRatio],
-      ["ProvisionCoverage", facts.provisionCoverage],
-      ["EarningAssets", facts.earningAssets],
-      ["NIM", facts.nim],
-      ["CET1Ratio", facts.cet1Ratio],
-    ];
+      : periodEndByYear.get(targetYear) ??
+        new Date(`${targetYear}-12-31T00:00:00.000Z`);
 
     const sourceRows: Prisma.FinancialCreateManyInput[] = [];
-    for (const [lineItem, evidence] of factMappings) {
-      if (!evidence) continue;
+    for (const [lineItem, { ev, source }] of matchedByLineItem.entries()) {
+      const section = source.sections.find(
+        (candidate) => candidate.section === ev.section,
+      );
+      const evidenceStr = [
+        extractorVersion,
+        `source=${source.id}`,
+        `section=${ev.section}`,
+        `locator=${ev.locator}`,
+        `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
+      ].join("|");
       sourceRows.push({
         entityId: entity.id,
         sourceId: source.id,
         periodEnd,
         periodType: "FY",
         lineItem,
-        value: evidence.value,
-        unit: unitFor(lineItem, entity.market, ticker),
-        mappingRule: `annual-report-extractor:${evidenceFor(evidence)}`,
+        value: ev.value,
+        unit: unitFor(lineItem, entity.market),
+        mappingRule: `annual-report-extractor:${evidenceStr}`,
         confidence: 1,
       });
     }
 
     console.log(
-      `${ticker} FY${source.periodYear}: extracted ${sourceRows.length} facts (source=${source.id})`,
+      `${ticker} FY${targetYear}: extracted ${sourceRows.length} facts`,
     );
     totalRows.push(...sourceRows);
   }
@@ -288,6 +363,8 @@ export async function extractBankTicker(
 
 async function main() {
   const tickerArg = getArg("--ticker");
+  const allOnboarded = process.argv.includes("--all-onboarded");
+  const noOracle = process.argv.includes("--no-oracle");
   const fromArg = getArg("--from");
   const toArg = getArg("--to");
   const apply = process.argv.includes("--apply");
@@ -295,11 +372,35 @@ async function main() {
   const fromYear = fromArg ? Number.parseInt(fromArg, 10) : 2021;
   const toYear = toArg ? Number.parseInt(toArg, 10) : 2025;
 
-  const input = JSON.parse(readFileSync(BANK_FACTS_PATH, "utf8")) as BankFactFile;
-  const targetTickers = tickerArg ? [tickerArg] : ["JPM", "600036.SS", "2388.HK"];
+  if (!tickerArg && !allOnboarded) {
+    throw new Error(
+      "Usage: --ticker <TICKER> | --all-onboarded [--from <YYYY>] [--to <YYYY>] [--no-oracle] [--apply]",
+    );
+  }
+
+  const verifiedFacts = !noOracle
+    ? (JSON.parse(readFileSync(BANK_FACTS_PATH, "utf8")) as BankFactFile).facts
+    : [];
+
+  const targetTickers = tickerArg
+    ? [tickerArg]
+    : (
+        await db.entity.findMany({
+          where: {
+            type: "company",
+            sectorModelType: { in: ["bank", "banks"] },
+            onboardPhase: { gte: 1 },
+            ticker: { not: null },
+          },
+          select: { ticker: true },
+          orderBy: { ticker: "asc" },
+        })
+      )
+        .map((e) => e.ticker!)
+        .filter(Boolean);
 
   for (const ticker of targetTickers) {
-    await extractBankTicker(ticker, fromYear, toYear, apply, input.facts);
+    await extractBankTicker(ticker, fromYear, toYear, apply, verifiedFacts);
   }
 }
 

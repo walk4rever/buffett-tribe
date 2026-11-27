@@ -20,6 +20,7 @@ export type RequirementAssessment = {
   sequenceReady: boolean;
   coveredYears: number;
   windowYears: number;
+  missingYears: number[];
   ratio: number;
   lineage: FinancialLineage | "missing" | "none";
 };
@@ -59,6 +60,7 @@ export function assessRequirement(
       sequenceReady: false,
       coveredYears: 0,
       windowYears: 0,
+      missingYears: [],
       ratio: 0,
       lineage: requirement.noKnownSchema ? "none" : "missing",
     };
@@ -88,6 +90,7 @@ export function assessRequirement(
       ));
 
   const coveredYears = coverageWindow.filter(yearReady).length;
+  const missingYears = coverageWindow.filter((year) => !yearReady(year));
   const windowYears = coverageWindow.length;
   const ratio = windowYears ? coveredYears / windowYears : 0;
   const requiredRatio = requirement.minCoverageRatio ?? 0.8;
@@ -128,9 +131,11 @@ export function assessRequirement(
       yearLineages.push(
         optionLineages.includes("pipeline")
           ? "pipeline"
-          : optionLineages.includes("unverified")
-            ? "unverified"
-            : "fixture",
+          : optionLineages.includes("weak_evidence")
+            ? "weak_evidence"
+            : optionLineages.includes("unverified")
+              ? "unverified"
+              : "fixture",
       );
     }
   }
@@ -145,6 +150,7 @@ export function assessRequirement(
     sequenceReady,
     coveredYears,
     windowYears,
+    missingYears,
     ratio,
     lineage: inputLineage,
   };

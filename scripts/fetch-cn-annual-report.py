@@ -55,6 +55,7 @@ except ImportError:
 STATIC_BASE = "https://static.cninfo.com.cn/finalpage"
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 TITLE_RE = re.compile(r"^.*?(\d{4})年?年度报告$")
+SUMMARY_TITLE_RE = re.compile(r"^.*?(\d{4})年?年度报告摘要$")
 LINK_RE = re.compile(r"announcementId=(\d+).*?announcementTime=([\d-]+)")
 CHUNK_COUNT = 4
 
@@ -95,8 +96,22 @@ def find_annual_reports(code: str, from_year: int) -> list[dict]:
 
     found: list[dict] = []
     seen_years: set[int] = set()
+    summary_urls: dict[int, str] = {}
     for _, row in df.iterrows():
         title = re.sub(r"</?em>", "", str(row.get("公告标题", "")))
+        link_match = LINK_RE.search(str(row.get("公告链接", "")))
+        if not link_match:
+            continue
+        announcement_id, announcement_time = link_match.group(1), link_match.group(2)
+        pdf_url = f"{STATIC_BASE}/{announcement_time}/{announcement_id}.PDF"
+
+        sum_match = SUMMARY_TITLE_RE.match(title)
+        if sum_match:
+            sum_year = int(sum_match.group(1))
+            if sum_year >= from_year and sum_year not in summary_urls:
+                summary_urls[sum_year] = pdf_url
+            continue
+
         match = TITLE_RE.match(title)
         if not match:
             continue
@@ -104,14 +119,12 @@ def find_annual_reports(code: str, from_year: int) -> list[dict]:
         if period_year in seen_years or period_year < from_year:
             continue
 
-        link_match = LINK_RE.search(str(row.get("公告链接", "")))
-        if not link_match:
-            continue
-        announcement_id, announcement_time = link_match.group(1), link_match.group(2)
-        pdf_url = f"{STATIC_BASE}/{announcement_time}/{announcement_id}.PDF"
-
         seen_years.add(period_year)
         found.append({"periodYear": period_year, "title": title, "url": pdf_url})
+
+    for item in found:
+        if item["periodYear"] in summary_urls:
+            item["summaryUrl"] = summary_urls[item["periodYear"]]
 
     found.sort(key=lambda r: r["periodYear"])
     if found:
@@ -497,10 +510,29 @@ def main() -> int:
 
         print(f"  extracting semantic sections & fallback chunks...")
         page_texts, toc = extract_page_texts(pdf_path)
+        front_digits = sum(
+            c.isdigit()
+            for p in page_texts[: min(30, len(page_texts))]
+            for c in p
+        )
+        summary_text = ""
+        if front_digits < 200 and report.get("summaryUrl"):
+            sum_path = out_dir / f"{args.code}_{report['periodYear']}_summary.pdf"
+            pdf_paths.append(sum_path)
+            print(
+                f"  main PDF has vector-outlined digits ({front_digits} digits in first 30 pages); downloading summary: {report['summaryUrl']}"
+            )
+            download_pdf(report["summaryUrl"], sum_path)
+            sum_pages, _ = extract_page_texts(sum_path)
+            summary_text = "\n\n".join(sum_pages).strip()
+            page_texts = sum_pages + page_texts
+
         if filing_kind == "cn-prospectus":
             sections, metadata = extract_prospectus_sections(page_texts, toc)
         else:
             sections, metadata = extract_semantic_sections(page_texts, toc)
+        if summary_text:
+            sections["cn_mda"] = (summary_text + "\n\n" + sections.get("cn_mda", "")).strip()
         chunks = extract_chunks_from_pages(page_texts, CHUNK_COUNT)
 
         print(f"  extracted semantic sections: {list(sections.keys())} (MD&A {metadata.get('mda_chars', 0)} chars via {metadata.get('mda_strategy')})")

@@ -7,6 +7,8 @@
       "sourcePeriodYear": 2025,
       "currency": "CNY",
       "values": {
+        "NetPremiumsEarned": 559502000000,
+        "InsuranceContractLiabilities": 5360910000000,
         "EV": 1504288000000,
         "NBV": 36897000000,
         "NewBusinessValueMargin": 0.285,
@@ -19,9 +21,11 @@
     {
       "ticker": "601318.SS",
       "periodEnd": "2024-12-31",
-      "sourcePeriodYear": 2025,
+      "sourcePeriodYear": 2024,
       "currency": "CNY",
       "values": {
+        "NetPremiumsEarned": 551186000000,
+        "InsuranceContractLiabilities": 4984795000000,
         "EV": 1422602000000,
         "NBV": 28534000000,
         "NewBusinessValueMargin": 0.227,
@@ -37,6 +41,8 @@
       "sourcePeriodYear": 2023,
       "currency": "CNY",
       "values": {
+        "NetPremiumsEarned": 536440000000,
+        "InsuranceContractLiabilities": 4159801000000,
         "EV": 1390126000000,
         "NBV": 31080000000,
         "NewBusinessValueMargin": 0.187,
@@ -49,9 +55,10 @@
     {
       "ticker": "601318.SS",
       "periodEnd": "2022-12-31",
-      "sourcePeriodYear": 2023,
+      "sourcePeriodYear": 2022,
       "currency": "CNY",
       "values": {
+        "InsuranceContractLiabilities": 2454053000000,
         "EV": 1423763000000,
         "NBV": 28820000000,
         "NewBusinessValueMargin": 0.241,
@@ -67,6 +74,7 @@
       "sourcePeriodYear": 2021,
       "currency": "CNY",
       "values": {
+        "InsuranceContractLiabilities": 2473134000000,
         "EV": 1395509000000,
         "NBV": 37898000000,
         "NewBusinessValueMargin": 0.278,
@@ -119,7 +127,7 @@
     {
       "ticker": "601319.SS",
       "periodEnd": "2023-12-31",
-      "sourcePeriodYear": 2024,
+      "sourcePeriodYear": 2023,
       "currency": "CNY",
       "values": {
         "NetPremiumsEarned": 457203000000,
@@ -148,6 +156,7 @@
         "ClaimsRatio": 0.718,
         "CombinedRatio": 0.976,
         "TotalInvestments": 1292797000000,
+        "InsuranceContractLiabilities": 382323000000,
         "SolvencyRatio": 2.5
       },
       "derivedFields": ["PolicyClaimsAndBenefits", "UnderwritingExpenses"],
@@ -167,6 +176,7 @@
         "ClaimsRatio": 0.736,
         "CombinedRatio": 0.995,
         "TotalInvestments": 1196920000000,
+        "InsuranceContractLiabilities": 336159000000,
         "SolvencyRatio": 3.01
       },
       "derivedFields": ["PolicyClaimsAndBenefits", "UnderwritingExpenses"],
@@ -219,7 +229,7 @@
     {
       "ticker": "MET",
       "periodEnd": "2022-12-31",
-      "sourcePeriodYear": 2024,
+      "sourcePeriodYear": 2023,
       "sourceKind": "10k",
       "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1099219/000109921925000044/met-20241231.htm",
       "currency": "USD",
@@ -353,12 +363,15 @@
         "PolicyClaimsAndBenefits": 53959000000,
         "UnderwritingExpenses": 17412714000,
         "ClaimsRatio": 0.660768298,
-        "CombinedRatio": 0.874
+        "CombinedRatio": 0.874,
+        "LossAndLossAdjustmentExpenseReserves": 43310000000,
+        "UnearnedPremiums": 25219000000,
+        "InsuranceContractLiabilities": 68529000000
       },
-      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio"],
+      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio", "InsuranceContractLiabilities"],
       "requiredMetrics": ["赔付率", "综合成本率"],
       "evidence": "Progressive 2025 Annual Report to Shareholders pp. 1, 39",
-      "note": "Combined ratio is company-reported; underwriting expense residual is derived from the reported combined ratio."
+      "note": "Combined ratio is company-reported; underwriting expense residual is derived from the reported combined ratio; InsuranceContractLiabilities = LossAndLossAdjustmentExpenseReserves + UnearnedPremiums."
     },
     {
       "ticker": "PGR",
@@ -371,12 +384,15 @@
         "PolicyClaimsAndBenefits": 49060000000,
         "UnderwritingExpenses": 13809512000,
         "ClaimsRatio": 0.692947641,
-        "CombinedRatio": 0.888
+        "CombinedRatio": 0.888,
+        "LossAndLossAdjustmentExpenseReserves": 39057000000,
+        "UnearnedPremiums": 23858000000,
+        "InsuranceContractLiabilities": 62915000000
       },
-      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio"],
+      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio", "InsuranceContractLiabilities"],
       "requiredMetrics": ["赔付率", "综合成本率"],
       "evidence": "Progressive 2025 Annual Report to Shareholders pp. 1, 39",
-      "note": "Comparative period reported in the 2025 annual report."
+      "note": "Comparative period reported in the 2025 annual report; InsuranceContractLiabilities = LossAndLossAdjustmentExpenseReserves + UnearnedPremiums."
     },
     {
       "ticker": "PGR",
@@ -389,12 +405,15 @@
         "PolicyClaimsAndBenefits": 45654600000,
         "UnderwritingExpenses": 10017915600,
         "ClaimsRatio": 0.778233477,
-        "CombinedRatio": 0.949
+        "CombinedRatio": 0.949,
+        "LossAndLossAdjustmentExpenseReserves": 34389200000,
+        "UnearnedPremiums": 20133700000,
+        "InsuranceContractLiabilities": 54522900000
       },
-      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio"],
+      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio", "InsuranceContractLiabilities"],
       "requiredMetrics": ["赔付率", "综合成本率"],
       "evidence": "Progressive 2023 Annual Report to Shareholders statements and combined-ratio table",
-      "note": "Combined ratio is company-reported; underwriting expense residual is derived from the reported ratio."
+      "note": "Combined ratio is company-reported; underwriting expense residual is derived from the reported ratio; InsuranceContractLiabilities = LossAndLossAdjustmentExpenseReserves + UnearnedPremiums."
     },
     {
       "ticker": "PGR",
@@ -407,12 +426,15 @@
         "PolicyClaimsAndBenefits": 38122700000,
         "UnderwritingExpenses": 9050369600,
         "ClaimsRatio": 0.774203309,
-        "CombinedRatio": 0.958
+        "CombinedRatio": 0.958,
+        "LossAndLossAdjustmentExpenseReserves": 30359300000,
+        "UnearnedPremiums": 17293600000,
+        "InsuranceContractLiabilities": 47652900000
       },
-      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio"],
+      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio", "InsuranceContractLiabilities"],
       "requiredMetrics": ["赔付率", "综合成本率"],
       "evidence": "Progressive 2023 annual report comparative income statement and combined ratio",
-      "note": "Comparative period reported in the 2023 annual report."
+      "note": "Comparative period reported in the 2023 annual report; InsuranceContractLiabilities = LossAndLossAdjustmentExpenseReserves + UnearnedPremiums."
     },
     {
       "ticker": "PGR",
@@ -425,12 +447,15 @@
         "PolicyClaimsAndBenefits": 33627600000,
         "UnderwritingExpenses": 8655771100,
         "ClaimsRatio": 0.757912673,
-        "CombinedRatio": 0.953
+        "CombinedRatio": 0.953,
+        "LossAndLossAdjustmentExpenseReserves": 26164100000,
+        "UnearnedPremiums": 15615800000,
+        "InsuranceContractLiabilities": 41779900000
       },
-      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio"],
+      "derivedFields": ["UnderwritingExpenses", "ClaimsRatio", "InsuranceContractLiabilities"],
       "requiredMetrics": ["赔付率", "综合成本率"],
       "evidence": "Progressive 2023 annual report comparative income statement and combined ratio",
-      "note": "Comparative period reported in the 2023 annual report."
+      "note": "Comparative period reported in the 2023 annual report; InsuranceContractLiabilities = LossAndLossAdjustmentExpenseReserves + UnearnedPremiums."
     },
     {
       "ticker": "1299.HK",
@@ -497,7 +522,7 @@
       "values": {
         "EV": 71202000000,
         "NBV": 3092000000,
-        "NewBusinessValueMargin": 0.572,
+        "NewBusinessValueMargin": 0.57,
         "SolvencyRatio": 2.83
       },
       "requiredMetrics": ["EV", "NBV", "新业务价值率", "偿付能力充足率"],

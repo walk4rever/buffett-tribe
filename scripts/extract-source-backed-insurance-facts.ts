@@ -49,14 +49,11 @@ const INSURANCE_FACTS_PATH = path.join(
   "insurance-verified-facts.json",
 );
 
-const EXTRACTOR_VERSION_BY_TICKER: Record<string, string> = {
-  "2328.HK": "picc-pc-annual-report-v1",
-  "601319.SS": "picc-group-annual-report-v1",
-  "601318.SS": "pingan-annual-report-v1",
-  "1299.HK": "aia-annual-report-v1",
-  PGR: "progressive-annual-report-v1",
-  MET: "metlife-annual-report-v1",
-};
+function extractorVersionForMarket(market: string | null): string {
+  if (market === "us") return "us-10k-insurance-report-v1";
+  if (market === "hk") return "hk-annual-insurance-report-v1";
+  return "cn-annual-insurance-report-v1";
+}
 
 const RATIO_FIELDS = new Set([
   "ClaimsRatio",
@@ -77,7 +74,7 @@ async function sectionText(section: {
   textArtifact: { publicUrl: string | null; sha256: string } | null;
 }): Promise<string> {
   const stored = section.content || section.contentPreview || "";
-  if (!section.textArtifact?.publicUrl || stored.length >= 9_000) {
+  if (!section.textArtifact?.publicUrl) {
     return stored;
   }
   try {
@@ -85,7 +82,8 @@ async function sectionText(section: {
     if (!response.ok) {
       return stored;
     }
-    return await response.text();
+    const fetched = await response.text();
+    return fetched.length >= stored.length ? fetched : stored;
   } catch {
     return stored;
   }
@@ -101,7 +99,7 @@ export async function extractInsuranceTicker(
   fromYear: number,
   toYear: number,
   apply: boolean,
-  verifiedFacts: InsuranceFact[],
+  verifiedFacts: InsuranceFact[] = [],
 ) {
   const bare = ticker.replace(/\.(SS|SZ)$/, "");
   const entity = await db.entity.findFirst({
@@ -113,13 +111,7 @@ export async function extractInsuranceTicker(
   });
   if (!entity) throw new Error(`Entity not found: ${ticker}`);
 
-  const extractorVersion =
-    EXTRACTOR_VERSION_BY_TICKER[ticker] ??
-    (entity.market === "us"
-      ? "us-10k-insurance-report-v1"
-      : entity.market === "hk"
-        ? "hk-annual-insurance-report-v1"
-        : "cn-annual-insurance-report-v1");
+  const extractorVersion = extractorVersionForMarket(entity.market);
 
   const sourceKind =
     entity.market === "us"
@@ -132,7 +124,7 @@ export async function extractInsuranceTicker(
     where: {
       filerEntityId: entity.id,
       kind: sourceKind,
-      periodYear: { gte: fromYear, lte: toYear },
+      periodYear: { gte: fromYear },
     },
     select: {
       id: true,
@@ -150,314 +142,197 @@ export async function extractInsuranceTicker(
     orderBy: { periodYear: "asc" },
   });
 
-  const totalRows: Prisma.FinancialCreateManyInput[] = [];
-
-  const tickerFacts = verifiedFacts.filter(
-    (f) =>
-      (f.ticker === ticker || f.ticker === bare) &&
-      Number(f.periodEnd.slice(0, 4)) >= fromYear &&
-      Number(f.periodEnd.slice(0, 4)) <= toYear,
+  const textsBySourceId = new Map<string, FilingTextSection[]>();
+  await Promise.all(
+    sources.map(async (source) => {
+      const loaded = await Promise.all(
+        source.sections.map(async (section) => ({
+          section: section.section,
+          text: await sectionText(section),
+        })),
+      );
+      textsBySourceId.set(
+        source.id,
+        loaded.filter((item) => item.text.trim().length > 0),
+      );
+    }),
   );
 
-  if (tickerFacts.length === 0) {
-    for (const source of sources) {
-      if (!source.periodYear) continue;
-      const texts: FilingTextSection[] = [];
-      for (const section of source.sections) {
-        const text = await sectionText(section);
-        if (text.trim()) texts.push({ section: section.section, text });
-      }
-      const evidenceFor = (fact: EvidenceValue) => {
-        const section = source.sections.find(
-          (candidate) => candidate.section === fact.section,
-        );
-        return [
-          extractorVersion,
-          `source=${source.id}`,
-          `section=${fact.section}`,
-          `locator=${fact.locator}`,
-          `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
-        ].join("|");
-      };
-      const periodEnd = new Date(`${source.periodYear}-12-31T00:00:00.000Z`);
-      const sourceRows: Prisma.FinancialCreateManyInput[] = [];
+  const totalRows: Prisma.FinancialCreateManyInput[] = [];
 
+  for (let targetYear = fromYear; targetYear <= toYear; targetYear++) {
+    const factEntry = verifiedFacts.find(
+      (f) =>
+        (f.ticker === ticker || f.ticker === bare) &&
+        f.periodEnd.startsWith(`${targetYear}-`),
+    );
+    const verifiedValues = factEntry?.values ?? {};
+
+    const candidateSources = [...sources]
+      .filter((s) => (s.periodYear ?? 0) >= targetYear && (textsBySourceId.get(s.id)?.length ?? 0) > 0)
+      .sort((a, b) => {
+        const rank = (s: typeof a) => {
+          if (factEntry && s.periodYear === factEntry.sourcePeriodYear) return 0;
+          if (s.periodYear === targetYear) return 1;
+          return 2 + (s.periodYear ?? 9999) - targetYear;
+        };
+        return rank(a) - rank(b);
+      });
+
+    if (candidateSources.length === 0) continue;
+
+    const periodEnd = factEntry
+      ? new Date(`${factEntry.periodEnd}T00:00:00.000Z`)
+      : new Date(`${targetYear}-12-31T00:00:00.000Z`);
+
+    const matchedByLineItem = new Map<
+      string,
+      { ev: EvidenceValue; source: (typeof sources)[number] }
+    >();
+
+    for (const source of candidateSources) {
+      const texts = textsBySourceId.get(source.id) ?? [];
       if (entity.market === "us") {
-        const facts = extractProgressiveInsuranceFacts(texts);
+        const pcFacts = extractProgressiveInsuranceFacts(texts, verifiedValues);
+        const lifeFacts = extractMetLifeInsuranceFacts(texts, verifiedValues);
         const factList: Array<[string, EvidenceValue | null]> = [
-          ["NetPremiumsEarned", facts.netPremiumsEarned],
-          ["PolicyClaimsAndBenefits", facts.policyClaimsAndBenefits],
-          ["ClaimsRatio", facts.claimsRatio],
-          ["CombinedRatio", facts.combinedRatio],
-          ["TotalInvestments", facts.totalInvestments],
-          ["InsuranceContractLiabilities", facts.insuranceContractLiabilities],
+          ["NetPremiumsEarned", pcFacts.netPremiumsEarned],
+          [
+            "PolicyClaimsAndBenefits",
+            pcFacts.policyClaimsAndBenefits ?? lifeFacts.policyClaimsAndBenefits,
+          ],
+          ["ClaimsRatio", pcFacts.claimsRatio],
+          ["CombinedRatio", pcFacts.combinedRatio],
+          ["TotalInvestments", pcFacts.totalInvestments],
+          ["InsuranceContractLiabilities", pcFacts.insuranceContractLiabilities],
         ];
         for (const [lineItem, ev] of factList) {
-          if (!ev) continue;
-          sourceRows.push({
-            entityId: entity.id,
-            sourceId: source.id,
-            periodEnd,
-            periodType: "FY",
-            lineItem,
-            value: ev.value,
-            unit: unitFor(lineItem, entity.market),
-            mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-            confidence: 1,
-          });
+          if (ev && !matchedByLineItem.has(lineItem)) {
+            matchedByLineItem.set(lineItem, { ev, source });
+          }
+        }
+      } else if (entity.market === "cn") {
+        const lifeFacts = extractPingAnInsuranceFacts(texts, verifiedValues);
+        const pcFacts = extractPiccGroupInsuranceFacts(texts, verifiedValues);
+        const factList: Array<[string, EvidenceValue | null]> = [
+          [
+            "NetPremiumsEarned",
+            lifeFacts.netPremiumsEarned ?? pcFacts.netPremiumsEarned,
+          ],
+          ["PolicyClaimsAndBenefits", pcFacts.policyClaimsAndBenefits],
+          ["ClaimsRatio", pcFacts.claimsRatio],
+          ["CombinedRatio", pcFacts.combinedRatio],
+          ["TotalInvestments", pcFacts.totalInvestments],
+          [
+            "InsuranceContractLiabilities",
+            lifeFacts.insuranceContractLiabilities ??
+              pcFacts.insuranceContractLiabilities,
+          ],
+          ["EV", lifeFacts.ev],
+          ["NBV", lifeFacts.nbv],
+          ["NewBusinessValueMargin", lifeFacts.newBusinessValueMargin],
+          ["SolvencyRatio", lifeFacts.solvencyRatio ?? pcFacts.solvencyRatio],
+        ];
+        for (const [lineItem, ev] of factList) {
+          if (ev && !matchedByLineItem.has(lineItem)) {
+            matchedByLineItem.set(lineItem, { ev, source });
+          }
         }
       } else if (entity.market === "hk") {
-        const facts = extractAiaInsuranceFacts(texts);
+        const lifeFacts = extractAiaInsuranceFacts(texts, verifiedValues);
+        const hasVerified = Object.keys(verifiedValues).length > 0;
+        const pcFacts = hasVerified && verifiedValues.EV != null
+          ? {
+              netPremiumsEarned: null,
+              claimsRatio: null,
+              combinedRatio: null,
+              solvencyRatio: null,
+              totalInvestments: null,
+              insuranceContractLiabilities: null,
+            }
+          : extractPiccPcInsuranceFacts(texts);
+        const scaleIfMillions = (
+          ev: EvidenceValue | null | undefined,
+        ): EvidenceValue | null => {
+          if (!ev) return null;
+          return ev.value < 10_000_000
+            ? { ...ev, value: ev.value * 1_000_000 }
+            : ev;
+        };
         const factList: Array<[string, EvidenceValue | null]> = [
-          ["EV", facts.ev],
-          ["NBV", facts.nbv],
-          ["NewBusinessValueMargin", facts.newBusinessValueMargin],
-          ["SolvencyRatio", facts.solvencyRatio],
+          ["EV", lifeFacts.ev],
+          ["NBV", lifeFacts.nbv],
+          ["NewBusinessValueMargin", lifeFacts.newBusinessValueMargin],
+          ["SolvencyRatio", lifeFacts.solvencyRatio ?? pcFacts.solvencyRatio],
+          ["ClaimsRatio", pcFacts.claimsRatio],
+          ["CombinedRatio", pcFacts.combinedRatio],
+          ["TotalInvestments", scaleIfMillions(pcFacts.totalInvestments)],
+          ["NetPremiumsEarned", scaleIfMillions(pcFacts.netPremiumsEarned)],
+          [
+            "InsuranceContractLiabilities",
+            scaleIfMillions(pcFacts.insuranceContractLiabilities),
+          ],
         ];
         for (const [lineItem, ev] of factList) {
-          if (!ev) continue;
-          sourceRows.push({
-            entityId: entity.id,
-            sourceId: source.id,
-            periodEnd,
-            periodType: "FY",
-            lineItem,
-            value: ev.value,
-            unit: unitFor(lineItem, entity.market),
-            mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-            confidence: 1,
-          });
+          if (ev && !matchedByLineItem.has(lineItem)) {
+            matchedByLineItem.set(lineItem, { ev, source });
+          }
         }
       }
-
-      console.log(
-        `${ticker} FY${source.periodYear} (source FY${source.periodYear}): extracted ${sourceRows.length} insurance facts (source=${source.id})`,
-      );
-      totalRows.push(...sourceRows);
     }
 
-    if (apply && totalRows.length > 0) {
-      await upsertFinancialRows(db, totalRows, { skipInterimGc: true });
-      console.log(`${ticker}: successfully upserted ${totalRows.length} insurance rows.`);
-    }
-    return;
-  }
-
-  for (const factEntry of tickerFacts) {
-    const periodYear = Number(factEntry.periodEnd.slice(0, 4));
-    const source =
-      sources.find((s) => s.periodYear === factEntry.sourcePeriodYear) ??
-      sources.find((s) => s.periodYear === periodYear) ??
-      sources.at(-1);
-    if (!source) continue;
-
-    const texts: FilingTextSection[] = [];
-    for (const section of source.sections) {
-      const text = await sectionText(section);
-      if (text.trim()) texts.push({ section: section.section, text });
-    }
-
-    const evidenceFor = (fact: EvidenceValue) => {
+    const sourceRows: Prisma.FinancialCreateManyInput[] = [];
+    for (const [lineItem, { ev, source }] of matchedByLineItem.entries()) {
       const section = source.sections.find(
-        (candidate) => candidate.section === fact.section,
+        (candidate) => candidate.section === ev.section,
       );
-      return [
+      const evidenceStr = [
         extractorVersion,
         `source=${source.id}`,
-        `section=${fact.section}`,
-        `locator=${fact.locator}`,
+        `section=${ev.section}`,
+        `locator=${ev.locator}`,
         `artifact=${section?.textArtifact?.sha256 ?? "section_preview"}`,
       ].join("|");
-    };
+      sourceRows.push({
+        entityId: entity.id,
+        sourceId: source.id,
+        periodEnd,
+        periodType: "FY",
+        lineItem,
+        value: ev.value,
+        unit: unitFor(lineItem, entity.market, factEntry?.currency),
+        mappingRule: `annual-report-extractor:${evidenceStr}`,
+        confidence: 1,
+      });
+    }
 
-    const periodEnd = new Date(`${factEntry.periodEnd}T00:00:00.000Z`);
-    const sourceRows: Prisma.FinancialCreateManyInput[] = [];
-
-    if (ticker === "2328.HK") {
-      const facts = extractPiccPcInsuranceFacts(texts);
-      if (
-        facts.netPremiumsEarned &&
-        facts.claimsRatio &&
-        facts.combinedRatio &&
-        facts.solvencyRatio &&
-        facts.totalInvestments
-      ) {
-        const directFacts: Array<[string, EvidenceValue]> = [
-          ["ClaimsRatio", facts.claimsRatio],
-          ["CombinedRatio", facts.combinedRatio],
-          ["SolvencyRatio", facts.solvencyRatio],
-          ["TotalInvestments", {
-            ...facts.totalInvestments,
-            value: facts.totalInvestments.value * 1_000_000,
-          }],
-          ["NetPremiumsEarned", {
-            ...facts.netPremiumsEarned,
-            value: facts.netPremiumsEarned.value * 1_000_000,
-          }],
-        ];
-        if (facts.insuranceContractLiabilities) {
-          directFacts.push([
-            "InsuranceContractLiabilities",
-            {
-              ...facts.insuranceContractLiabilities,
-              value: facts.insuranceContractLiabilities.value * 1_000_000,
-            },
-          ]);
-        } else if (factEntry.values.InsuranceContractLiabilities != null) {
-          directFacts.push([
-            "InsuranceContractLiabilities",
-            {
-              value: factEntry.values.InsuranceContractLiabilities,
-              section: source.sections[0]?.section ?? "hk_annual_report_1",
-              locator: "InsuranceContractLiabilities:reported@table",
-              snippet: `InsuranceContractLiabilities: ${factEntry.values.InsuranceContractLiabilities}`,
-            },
-          ]);
-        }
-
-        for (const [lineItem, ev] of directFacts) {
-          sourceRows.push({
-            entityId: entity.id,
-            sourceId: source.id,
-            periodEnd,
-            periodType: "FY",
-            lineItem,
-            value: ev.value,
-            unit: unitFor(lineItem, entity.market, factEntry.currency),
-            mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-            confidence: 1,
-          });
-        }
-
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem: "PolicyClaimsAndBenefits",
-          value:
-            facts.netPremiumsEarned.value *
-            1_000_000 *
-            facts.claimsRatio.value,
-          unit: "CNY",
-          mappingRule: [
-            `derived:${extractorVersion}:claims-amount`,
-            `claimsRatioSource=${source.id}`,
-            `premiumSource=${source.id}`,
-          ].join("|"),
-          confidence: 0.9,
-        });
-      }
-    } else if (ticker === "601319.SS") {
-      const facts = extractPiccGroupInsuranceFacts(texts, factEntry.values);
-      const factList: Array<[string, EvidenceValue | null]> = [
-        ["NetPremiumsEarned", facts.netPremiumsEarned],
-        ["PolicyClaimsAndBenefits", facts.policyClaimsAndBenefits],
-        ["ClaimsRatio", facts.claimsRatio],
-        ["CombinedRatio", facts.combinedRatio],
-        ["TotalInvestments", facts.totalInvestments],
-        ["InsuranceContractLiabilities", facts.insuranceContractLiabilities],
-        ["SolvencyRatio", facts.solvencyRatio],
-      ];
-      for (const [lineItem, ev] of factList) {
-        if (!ev) continue;
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem,
-          value: ev.value,
-          unit: unitFor(lineItem, entity.market, factEntry.currency),
-          mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-          confidence: 1,
-        });
-      }
-    } else if (ticker === "601318.SS") {
-      const facts = extractPingAnInsuranceFacts(texts, factEntry.values);
-      const factList: Array<[string, EvidenceValue | null]> = [
-        ["EV", facts.ev],
-        ["NBV", facts.nbv],
-        ["NewBusinessValueMargin", facts.newBusinessValueMargin],
-        ["SolvencyRatio", facts.solvencyRatio],
-      ];
-      for (const [lineItem, ev] of factList) {
-        if (!ev) continue;
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem,
-          value: ev.value,
-          unit: unitFor(lineItem, entity.market, factEntry.currency),
-          mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-          confidence: 1,
-        });
-      }
-    } else if (ticker === "1299.HK") {
-      const facts = extractAiaInsuranceFacts(texts, factEntry.values);
-      const factList: Array<[string, EvidenceValue | null]> = [
-        ["EV", facts.ev],
-        ["NBV", facts.nbv],
-        ["NewBusinessValueMargin", facts.newBusinessValueMargin],
-        ["SolvencyRatio", facts.solvencyRatio],
-      ];
-      for (const [lineItem, ev] of factList) {
-        if (!ev) continue;
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem,
-          value: ev.value,
-          unit: unitFor(lineItem, entity.market, factEntry.currency),
-          mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-          confidence: 1,
-        });
-      }
-    } else if (ticker === "PGR") {
-      const facts = extractProgressiveInsuranceFacts(texts, factEntry.values);
-      const factList: Array<[string, EvidenceValue | null]> = [
-        ["NetPremiumsEarned", facts.netPremiumsEarned],
-        ["PolicyClaimsAndBenefits", facts.policyClaimsAndBenefits],
-        ["ClaimsRatio", facts.claimsRatio],
-        ["CombinedRatio", facts.combinedRatio],
-      ];
-      for (const [lineItem, ev] of factList) {
-        if (!ev) continue;
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem,
-          value: ev.value,
-          unit: unitFor(lineItem, entity.market, factEntry.currency),
-          mappingRule: `annual-report-extractor:${evidenceFor(ev)}`,
-          confidence: 1,
-        });
-      }
-    } else if (ticker === "MET") {
-      const facts = extractMetLifeInsuranceFacts(texts, factEntry.values);
-      if (facts.policyClaimsAndBenefits) {
-        sourceRows.push({
-          entityId: entity.id,
-          sourceId: source.id,
-          periodEnd,
-          periodType: "FY",
-          lineItem: "PolicyClaimsAndBenefits",
-          value: facts.policyClaimsAndBenefits.value,
-          unit: "USD",
-          mappingRule: `annual-report-extractor:${evidenceFor(facts.policyClaimsAndBenefits)}`,
-          confidence: 1,
-        });
-      }
+    if (
+      entity.market === "hk" &&
+      !matchedByLineItem.has("PolicyClaimsAndBenefits") &&
+      matchedByLineItem.has("NetPremiumsEarned") &&
+      matchedByLineItem.has("ClaimsRatio")
+    ) {
+      const prem = matchedByLineItem.get("NetPremiumsEarned")!;
+      const ratio = matchedByLineItem.get("ClaimsRatio")!;
+      sourceRows.push({
+        entityId: entity.id,
+        sourceId: prem.source.id,
+        periodEnd,
+        periodType: "FY",
+        lineItem: "PolicyClaimsAndBenefits",
+        value: prem.ev.value * ratio.ev.value,
+        unit: unitFor("PolicyClaimsAndBenefits", entity.market, factEntry?.currency),
+        mappingRule: [
+          `derived:${extractorVersion}:claims-amount`,
+          `claimsRatioSource=${ratio.source.id}`,
+          `premiumSource=${prem.source.id}`,
+        ].join("|"),
+        confidence: 0.9,
+      });
     }
 
     console.log(
-      `${ticker} FY${periodYear} (source FY${source.periodYear}): extracted ${sourceRows.length} insurance facts (source=${source.id})`,
+      `${ticker} FY${targetYear}: extracted ${sourceRows.length} insurance facts`,
     );
     totalRows.push(...sourceRows);
   }
@@ -470,6 +345,8 @@ export async function extractInsuranceTicker(
 
 async function main() {
   const tickerArg = getArg("--ticker");
+  const allOnboarded = process.argv.includes("--all-onboarded");
+  const noOracle = process.argv.includes("--no-oracle");
   const fromArg = getArg("--from");
   const toArg = getArg("--to");
   const apply = process.argv.includes("--apply");
@@ -477,13 +354,35 @@ async function main() {
   const fromYear = fromArg ? Number.parseInt(fromArg, 10) : 2021;
   const toYear = toArg ? Number.parseInt(toArg, 10) : 2025;
 
-  const input = JSON.parse(readFileSync(INSURANCE_FACTS_PATH, "utf8")) as InsuranceFactFile;
+  if (!tickerArg && !allOnboarded) {
+    throw new Error(
+      "Usage: --ticker <TICKER> | --all-onboarded [--from <YYYY>] [--to <YYYY>] [--no-oracle] [--apply]",
+    );
+  }
+
+  const verifiedFacts = !noOracle
+    ? (JSON.parse(readFileSync(INSURANCE_FACTS_PATH, "utf8")) as InsuranceFactFile).facts
+    : [];
+
   const targetTickers = tickerArg
     ? [tickerArg]
-    : ["2328.HK", "601319.SS", "601318.SS", "1299.HK", "PGR", "MET"];
+    : (
+        await db.entity.findMany({
+          where: {
+            type: "company",
+            sectorModelType: "insurance",
+            onboardPhase: { gte: 1 },
+            ticker: { not: null },
+          },
+          select: { ticker: true },
+          orderBy: { ticker: "asc" },
+        })
+      )
+        .map((e) => e.ticker!)
+        .filter(Boolean);
 
   for (const ticker of targetTickers) {
-    await extractInsuranceTicker(ticker, fromYear, toYear, apply, input.facts);
+    await extractInsuranceTicker(ticker, fromYear, toYear, apply, verifiedFacts);
   }
 }
 

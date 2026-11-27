@@ -47,13 +47,8 @@ async function main() {
   const metricRows = parseMetricContract(
     readFileSync(METRICS_PATH, "utf8"),
   );
-  const inScopeMetrics = metricRows.filter((row) => row.status !== "排除");
+  const inScopeMetrics = metricRows.filter((row) => row.status === "纳入");
   const excludedMetrics = metricRows.filter((row) => row.status === "排除");
-  const implementedMetrics = inScopeMetrics.filter(
-    (row) => row.status === "已实现",
-  );
-  const partialMetrics = inScopeMetrics.filter((row) => row.status === "部分");
-  const missingMetrics = inScopeMetrics.filter((row) => row.status === "缺失");
   const metricsWithoutRole = inScopeMetrics.filter(
     (row) => rolesForMetric(row).length === 0,
   );
@@ -185,9 +180,6 @@ async function main() {
       `Metric rows: ${metricRows.length}`,
       `In-scope metrics: ${inScopeMetrics.length}`,
       `Excluded metrics: ${excludedMetrics.length}`,
-      `Implemented metrics: ${implementedMetrics.length}`,
-      `Partial metrics: ${partialMetrics.length}`,
-      `Missing metrics: ${missingMetrics.length}`,
       `Metrics without validation role: ${metricsWithoutRole.length}`,
       `Passed current baseline: ${passed.length}`,
       `Failed current baseline: ${failed.length}`,

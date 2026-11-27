@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "name": "12-Company Zero-Shot Blind Test Suite (P1.4)",
+  "frozenAt": "2026-11-02",
+  "companies": [
+    {
+      "ticker": "ADBE",
+      "name": "ADOBE INC.",
+      "market": "us",
+      "template": "industrial",
+      "sectorModelType": "software_platform",
+      "role": "software_platform"
+    },
+    {
+      "ticker": "WFC",
+      "name": "WELLS FARGO & COMPANY/MN",
+      "market": "us",
+      "template": "bank",
+      "sectorModelType": "banks",
+      "role": "bank"
+    },
+    {
+      "ticker": "ALL",
+      "name": "ALLSTATE CORP",
+      "market": "us",
+      "template": "insurance",
+      "sectorModelType": "insurance",
+      "role": "property_casualty"
+    },
+    {
+      "ticker": "AMT",
+      "name": "AMERICAN TOWER CORP /MA/",
+      "market": "us",
+      "template": "real_estate",
+      "sectorModelType": "real_estate",
+      "role": "reit_property"
+    },
+    {
+      "ticker": "000513.SZ",
+      "name": "丽珠医药集团股份有限公司",
+      "market": "cn",
+      "template": "industrial",
+      "sectorModelType": "healthcare",
+      "role": "healthcare"
+    },
+    {
+      "ticker": "000997.SZ",
+      "name": "新大陆数字技术股份有限公司",
+      "market": "cn",
+      "template": "industrial",
+      "sectorModelType": "software_platform",
+      "role": "software_platform"
+    },
+    {
+      "ticker": "000166.SZ",
+      "name": "申万宏源集团股份有限公司",
+      "market": "cn",
+      "template": "financial_services",
+      "sectorModelType": "capital_markets",
+      "role": "broker_exchange"
+    },
+    {
+      "ticker": "000006.SZ",
+      "name": "深圳市振业(集团)股份有限公司",
+      "market": "cn",
+      "template": "real_estate",
+      "sectorModelType": "real_estate",
+      "role": "developer"
+    },
+    {
+      "ticker": "0027.HK",
+      "name": "Galaxy Entertainment Group Limited",
+      "market": "hk",
+      "template": "industrial",
+      "sectorModelType": "consumer_brand",
+      "role": "consumer_brand"
+    },
+    {
+      "ticker": "0023.HK",
+      "name": "The Bank of East Asia Limited",
+      "market": "hk",
+      "template": "bank",
+      "sectorModelType": "banks",
+      "role": "bank"
+    },
+    {
+      "ticker": "1336.HK",
+      "name": "New China Life Insurance Company Ltd.",
+      "market": "hk",
+      "template": "insurance",
+      "sectorModelType": "insurance",
+      "role": "life_health"
+    },
+    {
+      "ticker": "0012.HK",
+      "name": "Henderson Land Development Company Limited",
+      "market": "hk",
+      "template": "real_estate",
+      "sectorModelType": "real_estate",
+      "role": "developer"
+    }
+  ]
+}

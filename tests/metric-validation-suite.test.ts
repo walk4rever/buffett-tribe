@@ -110,8 +110,30 @@ describe("101 metric validation suite", () => {
   it("contains exactly 101 in-scope metrics and 24 excluded rows", () => {
     const rows = parseMetricContract(metricsMarkdown);
 
-    expect(rows.filter((row) => row.status !== "排除")).toHaveLength(101);
+    expect(rows.filter((row) => row.status === "纳入")).toHaveLength(101);
     expect(rows.filter((row) => row.status === "排除")).toHaveLength(24);
+  });
+
+  it("rejects tables without a Markdown header row or with mismatched columns", () => {
+    const headerlessTable = [
+      "## 八、行业专属指标",
+      "### 8.2 保险",
+      "| --- | --- | --- | --- | --- |",
+      "| 净已赚保费 | 已赚保费扣除分出保费 | 利润表 | 纳入 | 约束 |",
+    ].join("\n");
+    expect(() => parseMetricContract(headerlessTable)).toThrow(
+      /Missing Markdown table header/,
+    );
+
+    const mismatchedColumns = [
+      "## 四、通用原始财务指标",
+      "| 指标 | 定义 | 主要来源 | 范围 | 口径与边界约束 |",
+      "| --- | --- | --- | --- | --- |",
+      "| 营业收入 | 公司总收入 | SEC XBRL | 纳入 | 额外列 | 约束 |",
+    ].join("\n");
+    expect(() => parseMetricContract(mismatchedColumns)).toThrow(
+      /Column count mismatch/,
+    );
   });
 
   it("assigns every in-scope metric to at least one concrete validation role", () => {
@@ -161,7 +183,6 @@ describe("101 metric validation suite", () => {
       expect(metric.definition).toBe(row.definition);
       expect(metric.formulaOrRule).toBe(row.formulaOrRule);
       expect(metric.source).toBe(row.source);
-      expect(metric.gap).toBe(row.gap);
       expect(metric.detail).toBe(row.detail);
       expect(metric.roles).toEqual(rolesForMetric(row));
       expect(metric.requirement).toEqual(requirementForMetric(row));

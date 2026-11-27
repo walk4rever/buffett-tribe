@@ -236,7 +236,9 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
       "HKD"
     ],
     "tagsUsGaap": [
-      "ResearchAndDevelopmentExpense"
+      "ResearchAndDevelopmentExpense",
+      "ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost",
+      "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"
     ],
     "tagsIfrs": [
       "ResearchAndDevelopmentExpense"
@@ -479,7 +481,9 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
     ],
     "hkAliases": [
       "预期信用损失",
-      "贷款减值拨备"
+      "贷款减值拨备",
+      "减值及拨备",
+      "呆坏帐准备"
     ]
   },
   {
@@ -1087,7 +1091,8 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
       "HKD"
     ],
     "tagsUsGaap": [
-      "RealEstateInvestmentPropertyAtCost"
+      "RealEstateInvestmentPropertyAtCost",
+      "RealEstateGrossAtCarryingValue"
     ],
     "tagsIfrs": [
       "InvestmentProperty"
@@ -3038,7 +3043,9 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
       "HKD"
     ],
     "tagsUsGaap": [
-      "PolicyholderBenefitsAndClaims"
+      "PolicyholderBenefitsAndClaims",
+      "IncurredClaimsPropertyCasualtyAndLiability",
+      "BenefitsLossesAndExpenses"
     ],
     "tagsIfrs": [
       "InsuranceServiceExpenses",
@@ -3139,7 +3146,8 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
     ],
     "hkAliases": [
       "Loans and advances to customers",
-      "发放贷款及垫款净额"
+      "发放贷款及垫款净额",
+      "客户贷款及其他款项"
     ],
     "description": "银行最核心盈利资产：贷款总额扣除坏账拨备后的净值"
   },
@@ -3628,6 +3636,7 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
       "HKD"
     ],
     "tagsUsGaap": [
+      "Investments",
       "InvestmentSecurities",
       "FinancialAssets"
     ],
@@ -3714,6 +3723,8 @@ export const CANONICAL_FINANCIAL_DICTIONARY: CanonicalDictItem[] = [
       "HKD"
     ],
     "tagsUsGaap": [
+      "LiabilityForClaimsAndClaimsAdjustmentExpense",
+      "LiabilityForClaimsAndClaimsAdjustmentExpensePropertyCasualtyLiability",
       "LiabilityForFuturePolicyBenefits",
       "InsuranceLiabilities"
     ],

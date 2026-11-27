@@ -55,12 +55,17 @@ type CompanyData = {
 type GapDisposition =
   | "not_disclosed"
   | "not_occurred"
-  | "not_applicable";
+  | "not_applicable"
+  | "mapping_gap"
+  | "definition_gap";
 
 type GapClassification = {
   ticker: string;
   metricId: string;
   status: GapDisposition;
+  years: number[];
+  sourceId: string;
+  locator: string;
   evidence: string;
 };
 
@@ -80,8 +85,7 @@ type CellResult = {
   metricKey: string;
   metricName: string;
   section: string;
-  implementationStatus: string;
-  gapType: string;
+  contractScope: string;
   applicable: boolean;
   validationStatus: string;
   inputLineage: string;
@@ -212,9 +216,9 @@ async function main() {
   const gapClassificationFile = JSON.parse(
     readFileSync(GAP_CLASSIFICATION_PATH, "utf8"),
   ) as GapClassificationFile;
-  if (gapClassificationFile.version !== 1) {
+  if (gapClassificationFile.version !== 2) {
     throw new Error(
-      `Unsupported gap classification version: ${gapClassificationFile.version}`,
+      `Unsupported gap classification version: ${gapClassificationFile.version} (expected version 2 with years, sourceId, locator)`,
     );
   }
   const classificationKeys = new Set<string>();
@@ -223,10 +227,21 @@ async function main() {
     if (
       !classification.ticker ||
       !classification.metricId ||
+      !Array.isArray(classification.years) ||
+      classification.years.length === 0 ||
+      !classification.years.every(
+        (yr) => Number.isInteger(yr) && yr >= 2000 && yr <= 2100,
+      ) ||
+      !classification.sourceId?.trim() ||
+      !classification.locator?.trim() ||
       !classification.evidence.trim() ||
-      !["not_disclosed", "not_occurred", "not_applicable"].includes(
-        classification.status,
-      )
+      ![
+        "not_disclosed",
+        "not_occurred",
+        "not_applicable",
+        "mapping_gap",
+        "definition_gap",
+      ].includes(classification.status)
     ) {
       throw new Error(
         `Invalid gap classification: ${JSON.stringify(classification)}`,
@@ -377,19 +392,36 @@ async function main() {
           : entity.sectorModelType === null
             ? "sector_not_classified"
             : "financial_data_missing";
-      } else if (metric.status === "缺失") {
+      } else if (assessment.dataReady && assessment.lineage === "weak_evidence") {
         validationStatus = "FAIL";
-        gapDisposition = "calculation_gap";
-        reason = assessment.dataReady
-          ? "calculation_missing"
-          : "data_and_calculation_missing";
+        gapDisposition = "weak_evidence";
+        reason = "weak_extractor_evidence_not_certified";
       } else if (assessment.dataReady) {
         validationStatus = "PASS";
         reason = "implemented_and_inputs_present";
-      } else if (gapClassification) {
+      } else if (
+        gapClassification &&
+        (gapClassification.status === "mapping_gap" ||
+          gapClassification.status === "definition_gap")
+      ) {
+        validationStatus = "FAIL";
+        gapDisposition = gapClassification.status;
+        reason = `reclassified_from_exempt:${gapClassification.status}`;
+      } else if (
+        gapClassification &&
+        (gapClassification.status === "not_disclosed" ||
+          gapClassification.status === "not_occurred") &&
+        assessment.missingYears.every((yr) =>
+          gapClassification.years.includes(yr),
+        )
+      ) {
         validationStatus = "EXEMPT";
         gapDisposition = gapClassification.status;
         reason = `evidence_backed:${gapClassification.status}`;
+      } else if (gapClassification && assessment.latestReady) {
+        validationStatus = "PARTIAL";
+        gapDisposition = "partial_exemption_years";
+        reason = "exemption_years_do_not_cover_all_missing_years";
       } else if (assessment.latestReady) {
         validationStatus = "PARTIAL";
         gapDisposition = "coverage_gap";
@@ -417,9 +449,19 @@ async function main() {
                   ? gapDisposition.toUpperCase()
                 : validationStatus === "PARTIAL"
                   ? "CONTRACT_PARTIAL"
-                  : validationStatus === "FAIL"
-                    ? "UNCLASSIFIED_GAP"
-                    : validationStatus;
+                  : validationStatus === "FAIL" && gapDisposition === "weak_evidence"
+                    ? "EVIDENCE_WEAK"
+                    : validationStatus === "FAIL" && gapDisposition === "mapping_gap"
+                      ? "MAPPING_GAP"
+                      : validationStatus === "FAIL" && gapDisposition === "definition_gap"
+                        ? "DEFINITION_GAP"
+                        : validationStatus === "FAIL"
+                          ? "UNCLASSIFIED_GAP"
+                          : validationStatus;
+
+      const formattedEvidence = gapClassification
+        ? `[years=${gapClassification.years.join(",")}|source=${gapClassification.sourceId}|locator=${gapClassification.locator}] ${gapClassification.evidence}`
+        : "";
 
       results.push({
         market: company.market,
@@ -432,15 +474,19 @@ async function main() {
         metricKey: metric.key,
         metricName: metric.name,
         section: metric.section,
-        implementationStatus: metric.status,
-        gapType: metric.gap,
+        contractScope: metric.status,
         applicable,
         validationStatus,
-        inputLineage: assessment.lineage,
+        inputLineage:
+          assessment.lineage === "pipeline"
+            ? "EVIDENCE_EXACT"
+            : assessment.lineage === "weak_evidence"
+              ? "EVIDENCE_WEAK"
+              : assessment.lineage,
         certificationStatus,
         gapDisposition,
         reason,
-        evidence: gapClassification?.evidence ?? "",
+        evidence: formattedEvidence,
         requiredInputs: requirementLabel(requirement),
         latestFiscalYear: data?.years.at(-1) ?? null,
         coverageYears: `${assessment.coveredYears}/${assessment.windowYears} (${Math.round(assessment.ratio * 100)}%)`,
@@ -459,8 +505,7 @@ async function main() {
     "metricKey",
     "metricName",
     "section",
-    "implementationStatus",
-    "gapType",
+    "contractScope",
     "applicable",
     "validationStatus",
     "inputLineage",

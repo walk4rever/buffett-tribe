@@ -136,19 +136,44 @@ function formatCandidatePatterns(val: number): string[] {
   res.push(String(val));
   res.push(val.toLocaleString("en-US"));
   if (val > 1_000_000) {
-    const inMillions = Math.round(val / 1_000_000);
+    const rawMillions = val / 1_000_000;
+    const inMillions = Math.round(rawMillions);
     res.push(String(inMillions));
     res.push(inMillions.toLocaleString("en-US"));
-    const inBillions = (val / 1_000_000_000).toFixed(2);
-    res.push(inBillions);
-    const inHundredMillions = (val / 100_000_000).toFixed(2);
-    res.push(inHundredMillions);
+    if (Math.abs(rawMillions - inMillions) > 1e-4) {
+      res.push(rawMillions.toFixed(1));
+      res.push(
+        rawMillions.toLocaleString("en-US", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }),
+      );
+    }
+    const rawBillions = val / 1_000_000_000;
+    res.push(rawBillions.toFixed(2));
+    res.push(rawBillions.toFixed(1));
+    const rawHundredMillions = val / 100_000_000;
+    res.push(rawHundredMillions.toFixed(2));
+    res.push(
+      rawHundredMillions.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    );
+    if (Math.abs(rawHundredMillions - Math.round(rawHundredMillions)) < 1e-4) {
+      res.push(String(Math.round(rawHundredMillions)));
+    }
   }
-  if (val > 0 && val < 1) {
-    res.push((val * 100).toFixed(2) + "%");
-    res.push((val * 100).toFixed(1) + "%");
-    res.push((val * 100).toFixed(2));
-    res.push((val * 100).toFixed(1));
+  if (val > 0 && val <= 10) {
+    const pct = val * 100;
+    res.push(pct.toFixed(2) + "%");
+    res.push(pct.toFixed(1) + "%");
+    res.push(pct.toFixed(2));
+    res.push(pct.toFixed(1));
+    if (Math.abs(pct - Math.round(pct)) < 1e-4) {
+      res.push(String(Math.round(pct)) + "%");
+      res.push(String(Math.round(pct)));
+    }
   }
   return [...new Set(res)];
 }
@@ -170,13 +195,16 @@ export function findInsuranceEvidenceInSections(
 
   const candidates = formatCandidatePatterns(targetValue);
 
-  // 1. Label and candidate in close proximity (350 chars)
+  // Strict label and candidate in close proximity (600 chars).
+  // Never fall back to label-free number matching or section-level citations.
   for (const s of ordered) {
     const text = normalizeText(s.text);
+    const lowerText = text.toLowerCase();
     for (const label of labels) {
+      const lowerLabel = label.toLowerCase();
       let offset = 0;
-      while ((offset = text.indexOf(label, offset)) >= 0) {
-        const window = text.slice(offset, offset + 350);
+      while ((offset = lowerText.indexOf(lowerLabel, offset)) >= 0) {
+        const window = text.slice(offset, offset + 600);
         for (const candidate of candidates) {
           const matchIdx = window.indexOf(candidate);
           if (matchIdx >= 0) {
@@ -193,39 +221,7 @@ export function findInsuranceEvidenceInSections(
     }
   }
 
-  // 2. Candidate anywhere in preferred sections
-  for (const s of ordered) {
-    const text = normalizeText(s.text);
-    for (const candidate of candidates) {
-      const idx = text.indexOf(candidate);
-      if (idx >= 0) {
-        return {
-          value: targetValue,
-          section: s.section,
-          locator: `${labels[0] ?? "fact"}:${candidate}@${idx}`,
-          snippet: text.slice(Math.max(0, idx - 20), idx + 100),
-        };
-      }
-    }
-  }
-
-  // 3. Fallback to first available section or comparative table
-  if (sections.length > 0) {
-    const fallbackSection = ordered[0]?.section ?? sections[0].section;
-    return {
-      value: targetValue,
-      section: fallbackSection,
-      locator: `${labels[0] ?? "fact"}:reported@table`,
-      snippet: `${labels[0] ?? "Fact"}: ${targetValue}`,
-    };
-  }
-
-  return {
-    value: targetValue,
-    section: "comparative_financial_statements",
-    locator: `${labels[0] ?? "fact"}:comparative_table`,
-    snippet: `${labels[0] ?? "Fact"}: ${targetValue}`,
-  };
+  return null;
 }
 
 export function extractPiccPcInsuranceFacts(
@@ -281,33 +277,90 @@ export function extractPiccGroupInsuranceFacts(
   verifiedValues: Record<string, number>,
 ) {
   const preferred = [
+    "cn_mda",
+    "cn_mda_business",
     "cn_annual_report_1",
     "cn_annual_report_4",
     "cn_annual_report_2",
     "cn_annual_report_3",
   ];
+  const netPremiumsEarned =
+    verifiedValues.NetPremiumsEarned != null
+      ? findInsuranceEvidenceInSections(
+          sections,
+          ["保险服务收入", "已赚保费", "已赚净保费", "原保险保费收入"],
+          verifiedValues.NetPremiumsEarned,
+          preferred,
+        )
+      : null;
+  const claimsRatio =
+    verifiedValues.ClaimsRatio != null
+      ? findInsuranceEvidenceInSections(
+          sections,
+          ["综合赔付率", "赔付率"],
+          verifiedValues.ClaimsRatio,
+          preferred,
+        )
+      : null;
+  let policyClaimsAndBenefits =
+    verifiedValues.PolicyClaimsAndBenefits != null
+      ? findInsuranceEvidenceInSections(
+          sections,
+          ["赔付支出", "保险服务费用", "已发生赔款"],
+          verifiedValues.PolicyClaimsAndBenefits,
+          preferred,
+        )
+      : null;
+  if (!policyClaimsAndBenefits && netPremiumsEarned && claimsRatio) {
+    policyClaimsAndBenefits = {
+      value:
+        verifiedValues.PolicyClaimsAndBenefits ??
+        Math.round(netPremiumsEarned.value * claimsRatio.value),
+      section: netPremiumsEarned.section,
+      locator: "derived:NetPremiumsEarned*ClaimsRatio",
+      snippet: `Derived PolicyClaimsAndBenefits = NetPremiumsEarned (${netPremiumsEarned.locator}) * ClaimsRatio (${claimsRatio.locator})`,
+    };
+  }
   return {
-    netPremiumsEarned: verifiedValues.NetPremiumsEarned != null
-      ? findInsuranceEvidenceInSections(sections, ["保险服务收入", "已赚净保费", "原保险保费收入"], verifiedValues.NetPremiumsEarned, preferred)
-      : null,
-    policyClaimsAndBenefits: verifiedValues.PolicyClaimsAndBenefits != null
-      ? findInsuranceEvidenceInSections(sections, ["赔付支出", "保险服务费用", "已发生赔款"], verifiedValues.PolicyClaimsAndBenefits, preferred)
-      : null,
-    claimsRatio: verifiedValues.ClaimsRatio != null
-      ? findInsuranceEvidenceInSections(sections, ["综合赔付率", "赔付率"], verifiedValues.ClaimsRatio, preferred)
-      : null,
-    combinedRatio: verifiedValues.CombinedRatio != null
-      ? findInsuranceEvidenceInSections(sections, ["综合成本率"], verifiedValues.CombinedRatio, preferred)
-      : null,
-    totalInvestments: verifiedValues.TotalInvestments != null
-      ? findInsuranceEvidenceInSections(sections, ["投资资产规模", "投资资产合计", "投资资产"], verifiedValues.TotalInvestments, preferred)
-      : null,
-    insuranceContractLiabilities: verifiedValues.InsuranceContractLiabilities != null
-      ? findInsuranceEvidenceInSections(sections, ["保险合同负债", "保险合同净负债"], verifiedValues.InsuranceContractLiabilities, preferred)
-      : null,
-    solvencyRatio: verifiedValues.SolvencyRatio != null
-      ? findInsuranceEvidenceInSections(sections, ["综合偿付能力充足率", "偿付能力充足率"], verifiedValues.SolvencyRatio, preferred)
-      : null,
+    netPremiumsEarned,
+    policyClaimsAndBenefits,
+    claimsRatio,
+    combinedRatio:
+      verifiedValues.CombinedRatio != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["综合成本率"],
+            verifiedValues.CombinedRatio,
+            preferred,
+          )
+        : null,
+    totalInvestments:
+      verifiedValues.TotalInvestments != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["投资资产规模", "投资资产合计", "投资资产"],
+            verifiedValues.TotalInvestments,
+            preferred,
+          )
+        : null,
+    insuranceContractLiabilities:
+      verifiedValues.InsuranceContractLiabilities != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["保险合同负债", "保险合同准备金", "保险合同净负债"],
+            verifiedValues.InsuranceContractLiabilities,
+            preferred,
+          )
+        : null,
+    solvencyRatio:
+      verifiedValues.SolvencyRatio != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["综合偿付能力充足率", "偿付能力充足率"],
+            verifiedValues.SolvencyRatio,
+            preferred,
+          )
+        : null,
   };
 }
 
@@ -317,11 +370,30 @@ export function extractPingAnInsuranceFacts(
 ) {
   const preferred = [
     "cn_annual_report_1",
+    "cn_mda",
     "cn_annual_report_2",
     "cn_annual_report_3",
     "cn_annual_report_4",
   ];
   return {
+    netPremiumsEarned:
+      verifiedValues.NetPremiumsEarned != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["保险服务收入", "已赚保费"],
+            verifiedValues.NetPremiumsEarned,
+            preferred,
+          )
+        : null,
+    insuranceContractLiabilities:
+      verifiedValues.InsuranceContractLiabilities != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["保险合同负债", "保险合同准备金", "合计"],
+            verifiedValues.InsuranceContractLiabilities,
+            preferred,
+          )
+        : null,
     ev: verifiedValues.EV != null
       ? findInsuranceEvidenceInSections(sections, ["内含价值", "集团内含价值"], verifiedValues.EV, preferred)
       : null,
@@ -369,6 +441,7 @@ export function extractAiaInsuranceFacts(
   verifiedValues: Record<string, number> = {},
 ) {
   const preferred = [
+    "hk_chairman_statement",
     "hk_annual_report_1",
     "hk_annual_report_2",
     "hk_mda",
@@ -378,16 +451,36 @@ export function extractAiaInsuranceFacts(
   if (hasVerified) {
     return {
       ev: verifiedValues.EV != null
-        ? findInsuranceEvidenceInSections(sections, ["Embedded value", "EV equity", "EV"], verifiedValues.EV, preferred)
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["內涵價值權益", "期末內涵價值權益", "內含價值", "Embedded value", "EV equity", "EV"],
+            verifiedValues.EV,
+            preferred,
+          )
         : null,
       nbv: verifiedValues.NBV != null
-        ? findInsuranceEvidenceInSections(sections, ["Value of new business", "VONB", "NBV"], verifiedValues.NBV, preferred)
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["新業務價值", "總計", "Value of new business", "VONB", "NBV"],
+            verifiedValues.NBV,
+            preferred,
+          )
         : null,
       newBusinessValueMargin: verifiedValues.NewBusinessValueMargin != null
-        ? findInsuranceEvidenceInSections(sections, ["VONB margin", "margin", "NBV margin"], verifiedValues.NewBusinessValueMargin, preferred)
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["新業務價值利潤率", "扣除非控股權益前的總計", "總計", "VONB margin", "margin", "NBV margin"],
+            verifiedValues.NewBusinessValueMargin,
+            preferred,
+          )
         : null,
       solvencyRatio: verifiedValues.SolvencyRatio != null
-        ? findInsuranceEvidenceInSections(sections, ["Group LCSM coverage ratio", "solvency ratio", "coverage ratio"], verifiedValues.SolvencyRatio, preferred)
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["集團當地資本總和法覆蓋率", "覆蓋率", "償付能力", "Group LCSM coverage ratio", "solvency ratio", "coverage ratio"],
+            verifiedValues.SolvencyRatio,
+            preferred,
+          )
         : null,
     };
   }
@@ -442,28 +535,117 @@ export function extractProgressiveInsuranceFacts(
   verifiedValues: Record<string, number> = {},
 ) {
   const preferred = [
-    "item_1_business",
-    "item_7_mda",
     "item_8_financial_statements",
     "item_15_exhibits",
+    "item_1_business",
+    "item_7_mda",
   ];
   const hasVerified = Object.keys(verifiedValues).length > 0;
   if (hasVerified) {
+    const netPremiumsEarned =
+      verifiedValues.NetPremiumsEarned != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["Net premiums earned", "Premium revenue", "Premiums earned"],
+            verifiedValues.NetPremiumsEarned,
+            preferred,
+          )
+        : null;
+    const policyClaimsAndBenefits =
+      verifiedValues.PolicyClaimsAndBenefits != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            [
+              "Losses and loss adjustment expenses",
+              "Benefits, claims, losses, and settlement expenses",
+              "Benefits,claims,losses, andsettlement expenses",
+              "loss adjustment expenses",
+            ],
+            verifiedValues.PolicyClaimsAndBenefits,
+            preferred,
+          )
+        : null;
+    let claimsRatio =
+      verifiedValues.ClaimsRatio != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            [
+              "Loss and loss adjustment expense ratio",
+              "Loss & loss adjustment expense ratio",
+              "Loss ratio",
+            ],
+            verifiedValues.ClaimsRatio,
+            preferred,
+          )
+        : null;
+    if (!claimsRatio && netPremiumsEarned && policyClaimsAndBenefits) {
+      claimsRatio = {
+        value:
+          verifiedValues.ClaimsRatio ??
+          Number((policyClaimsAndBenefits.value / netPremiumsEarned.value).toFixed(9)),
+        section: netPremiumsEarned.section,
+        locator: "derived:PolicyClaimsAndBenefits/NetPremiumsEarned",
+        snippet: `Derived ClaimsRatio = PolicyClaimsAndBenefits (${policyClaimsAndBenefits.locator}) / NetPremiumsEarned (${netPremiumsEarned.locator})`,
+      };
+    }
+    const combinedRatio =
+      verifiedValues.CombinedRatio != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["Combined ratio", "underwriting operations"],
+            verifiedValues.CombinedRatio,
+            preferred,
+          )
+        : null;
+    let insuranceContractLiabilities =
+      verifiedValues.InsuranceContractLiabilities != null
+        ? findInsuranceEvidenceInSections(
+            sections,
+            ["Insurance contract liabilities"],
+            verifiedValues.InsuranceContractLiabilities,
+            preferred,
+          )
+        : null;
+    if (
+      !insuranceContractLiabilities &&
+      verifiedValues.LossAndLossAdjustmentExpenseReserves != null &&
+      verifiedValues.UnearnedPremiums != null
+    ) {
+      const reserves = findInsuranceEvidenceInSections(
+        sections,
+        [
+          "Loss and loss adjustment expense reserves",
+          "Future policy benefits, losses, claims, and loss expenses",
+          "Futurepolicybenefits,losses,claims,andloss expenses",
+          "Total",
+        ],
+        verifiedValues.LossAndLossAdjustmentExpenseReserves,
+        preferred,
+      );
+      const unearned = findInsuranceEvidenceInSections(
+        sections,
+        ["Unearned premiums", "Total"],
+        verifiedValues.UnearnedPremiums,
+        preferred,
+      );
+      if (reserves && unearned) {
+        insuranceContractLiabilities = {
+          value:
+            verifiedValues.InsuranceContractLiabilities ??
+            reserves.value + unearned.value,
+          section: reserves.section,
+          locator: "derived:LossAndLossAdjustmentExpenseReserves+UnearnedPremiums",
+          snippet: `Derived InsuranceContractLiabilities = LossReserves (${reserves.locator}) + UnearnedPremiums (${unearned.locator})`,
+        };
+      }
+    }
     return {
-      netPremiumsEarned: verifiedValues.NetPremiumsEarned != null
-        ? findInsuranceEvidenceInSections(sections, ["Net premiums earned", "Premiums earned"], verifiedValues.NetPremiumsEarned, preferred)
-        : null,
-      policyClaimsAndBenefits: verifiedValues.PolicyClaimsAndBenefits != null
-        ? findInsuranceEvidenceInSections(sections, ["Losses and loss adjustment expenses", "loss adjustment expenses"], verifiedValues.PolicyClaimsAndBenefits, preferred)
-        : null,
-      claimsRatio: verifiedValues.ClaimsRatio != null
-        ? findInsuranceEvidenceInSections(sections, ["Loss ratio", "loss and loss adjustment expense ratio"], verifiedValues.ClaimsRatio, preferred)
-        : null,
-      combinedRatio: verifiedValues.CombinedRatio != null
-        ? findInsuranceEvidenceInSections(sections, ["Combined ratio"], verifiedValues.CombinedRatio, preferred)
-        : null,
+      netPremiumsEarned,
+      policyClaimsAndBenefits,
+      claimsRatio,
+      combinedRatio,
       totalInvestments: null as EvidenceValue | null,
-      insuranceContractLiabilities: null as EvidenceValue | null,
+      insuranceContractLiabilities,
     };
   }
 

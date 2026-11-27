@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.47.21] - 2026-11-27
+
+### Fixed
+- **修复 `generate-portfolio-insight.ts` 在大组合下触发 Prisma 连接池超时**：
+  - 将 `buildChangeSet` 中按 ticker 并发发出的 `Promise.all(priceTickers.map(getQuarterPriceContext))` 合并为单次批量查询 `getQuarterPriceContexts()`（一次 `stockPrice.findMany` 覆盖 `[季初 - 30 天, 季末]` 区间），避免在 40+ 持仓大师（如 `alex-sacerdote` / `terry-smith`）上打满 `connection_limit=3` 导致 `pool_timeout=10s` 跳过。
+
+### Changed
+- **财务指标契约、行业抽取器与血统回补更新**：
+  - 更新 `METRICS.md`、`METRICS_STATUS.md`、`metric-contract.json`（101 项正式契约）及 45 家受控验证矩阵 / 12 家盲测集（新增 `npm run eval:metrics:blind` 与 `scripts/lib/metric-blind-test-suite.json`）；
+  - 完善银行、保险、REITs 与年报事实抽取器、分红回填与美股血统回补脚本（`scripts/backfill-us-lineage.ts`、`scripts/extract-source-backed-annual-report-facts.ts`），并将历史阶段验证日志归档至 `docs/archive/METRICS_STATUS_HISTORY.md`（后续可信度治理待办见 `handoff.md`）。
+
 ## [v0.47.20] - 2026-10-30
 
 ### Fixed

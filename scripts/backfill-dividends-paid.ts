@@ -42,6 +42,7 @@ async function main() {
   const companyQuery = getArg("--company");
   const all = hasFlag("--all");
   const dryRun = !hasFlag("--apply") || hasFlag("--dry-run");
+  const zeroUnreported = hasFlag("--zero-unreported");
 
   if (!companyQuery && !all) {
     console.error(
@@ -136,13 +137,23 @@ async function main() {
         reportDate,
         "duration",
       );
-      if (fact == null) {
+      let finalFact = fact;
+      if (finalFact == null && zeroUnreported) {
+        finalFact = {
+          value: 0,
+          unit: "USD",
+          tag: "unreported-zero",
+          accn: undefined,
+          filed: "0000-00-00",
+        };
+      }
+      if (finalFact == null) {
         missingFacts += 1;
         continue;
       }
 
       if (!dryRun) {
-        const currency = normalizeCurrencyCode(fact.unit);
+        const currency = normalizeCurrencyCode(finalFact.unit);
         if (currency) await persistReportingCurrency(entity.id, entity.market, currency);
         await prisma.financial.create({
           data: {
@@ -151,11 +162,11 @@ async function main() {
             periodEnd: row.periodEnd,
             periodType: "FY",
             lineItem: "DividendsPaid",
-            value: decimalFromNumber(fact.value),
-            unit: fact.unit,
-            rawXbrlTag: fact.tag,
-            mappingRule: fact.tag
-              ? `sec-xbrl:${fact.tag}${fact.accn ? `@${fact.accn}` : ""}`
+            value: decimalFromNumber(finalFact.value),
+            unit: finalFact.unit,
+            rawXbrlTag: finalFact.tag,
+            mappingRule: finalFact.tag
+              ? `sec-xbrl:${finalFact.tag}${finalFact.accn ? `@${finalFact.accn}` : ""}`
               : null,
           },
         });

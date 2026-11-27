@@ -1,587 +1,1248 @@
 {
-  "version": 1,
+  "version": 2,
   "classifications": [
     {
       "ticker": "688981.SS",
       "metricId": "GD-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "BRK-B",
       "metricId": "GD-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3qay8h0002rsg64udm8uvd",
+      "locator": "Form 10-K Item 5 & p. K-48)",
       "evidence": "Berkshire Hathaway does not pay cash dividends (2025 Form 10-K Item 5 & p. K-48); dividend payout and dividend-derived returns did not occur."
     },
     {
       "ticker": "0700.HK",
       "metricId": "GR-24",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms47i1qc0001rsz9w26aifew",
+      "locator": "0700.HK 2025 经审计综合资产负债表",
       "evidence": "0700.HK 2025 经审计综合资产负债表：港股标准财务报表科目未在表内单独列报合同负债，包含在其他应付款及预提费用中。"
     },
     {
       "ticker": "2020.HK",
       "metricId": "GR-24",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuoo3e680001pgmmsqqpdp1w",
+      "locator": "2020.HK 2025 经审计综合资产负债表",
       "evidence": "2020.HK 2025 经审计综合资产负债表：港股标准财务报表科目未在表内单独列报合同负债，包含在其他应付款及预提费用中。"
     },
     {
       "ticker": "LEN",
       "metricId": "GR-24",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K p. 58",
       "evidence": "Lennar Corp 2025 Form 10-K p. 58: customer deposits are bundled in other liabilities and not presented as a separate contract liability on the balance sheet."
     },
     {
       "ticker": "LEN",
       "metricId": "RE-05",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K p. 58",
       "evidence": "Lennar Corp 2025 Form 10-K p. 58: customer deposits are bundled in other liabilities and not presented as a separate contract liability on the balance sheet."
     },
     {
       "ticker": "MRK",
       "metricId": "GR-24",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmphy76td0001rstetcgsy6t0",
+      "locator": "Form 10-K consolidated balance sheet",
       "evidence": "Merck & Co 2025 Form 10-K consolidated balance sheet: contract liabilities are immaterial and bundled in other current liabilities under ASC 606."
     },
     {
       "ticker": "XOM",
       "metricId": "GR-24",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3pgwds0002rssx7zp1a5c2",
+      "locator": "Form 10-K consolidated balance sheet",
       "evidence": "Exxon Mobil Corp 2025 Form 10-K consolidated balance sheet: oil & gas operations do not report separate contract liabilities on the statement face."
     },
     {
       "ticker": "LEN",
       "metricId": "GR-13",
       "status": "not_occurred",
+      "years": [
+        2021
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K Note 6",
       "evidence": "Lennar Corp 2025 Form 10-K Note 6: indebtedness consists of senior notes and long-term term loans; no short-term debt or commercial paper was outstanding."
-    },
-    {
-      "ticker": "601318.SS",
-      "metricId": "IN-07",
-      "status": "not_disclosed",
-      "evidence": "中国平安 2025 年报：作为综合金融集团，寿险、产险准备金在集团历史报表中分项列报，CAS 25 实施前无单一合并保险合同负债字段。"
-    },
-    {
-      "ticker": "PGR",
-      "metricId": "IN-07",
-      "status": "not_disclosed",
-      "evidence": "Progressive Corp 2025 Form 10-K balance sheet: property & casualty insurer reports unearned premiums and loss reserves separately under US GAAP rather than a single net liability line."
-    },
-    {
-      "ticker": "0700.HK",
-      "metricId": "GR-23",
-      "status": "not_disclosed",
-      "evidence": "腾讯控股 2025 经审计综合财务报表附注 6：研发开支计入'一般及行政开支'，未在损益表主表单独单列行项目。"
-    },
-    {
-      "ticker": "2388.HK",
-      "metricId": "BK-04",
-      "status": "not_disclosed",
-      "evidence": "中银香港 2025 年报综合收益表：减值计提列报为'貸款及其他賬項減值準備淨撥備'，未映射入 AkShare HKEM 标准化损益字段。"
-    },
-    {
-      "ticker": "601318.SS",
-      "metricId": "IN-01",
-      "status": "not_disclosed",
-      "evidence": "中国平安 2025 年报：自 2023 年起全面实施新保险合同准则（CAS 25 / IFRS 17），利润表废止'净已赚保费'科目，改列'保险服务收入'。"
     },
     {
       "ticker": "LEN",
       "metricId": "GR-26",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K Item 1",
       "evidence": "Lennar Corp 2025 Form 10-K Item 1: residential homebuilder business model does not own commercial investment property held for rental income."
     },
     {
       "ticker": "000532.SZ",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvx3dc8w0001pglx2q7f9d7w",
+      "locator": "华金资本 2021-2025 年报现金流量表",
       "evidence": "华金资本 2021-2025 年报现金流量表：投资管理类企业在部分年度无控股合并类并购现金净支出。"
     },
     {
       "ticker": "000776.SZ",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmv1lq13u0001pgk3q6whmbu6",
+      "locator": "广发证券 2021-2025 年报现金流量表",
       "evidence": "广发证券 2021-2025 年报现金流量表：综合证券业务在部分财年无业务合并现金支出。"
     },
     {
       "ticker": "002230.SZ",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuz6280l000bpgoemqrdln5w",
+      "locator": "科大讯飞 2021-2025 年报现金流量表",
       "evidence": "科大讯飞 2021-2025 年报现金流量表：部分财年未发生大规模对外并购现金支出。"
     },
     {
       "ticker": "002230.SZ",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuz6280l000bpgoemqrdln5w",
+      "locator": "科大讯飞 2021-2025 年报现金流量表",
       "evidence": "科大讯飞 2021-2025 年报现金流量表：部分财年未发生大规模对外并购现金支出。"
     },
     {
       "ticker": "0347.HK",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuo98usp0001pgjw6r4d3k4x",
+      "locator": "鞍钢股份 2021-2025 年报现金流量表",
       "evidence": "鞍钢股份 2021-2025 年报现金流量表：钢铁重工业周期调整期内未发生股权并购现金支出。"
     },
     {
       "ticker": "0347.HK",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuo98usp0001pgjw6r4d3k4x",
+      "locator": "鞍钢股份 2021-2025 年报现金流量表",
       "evidence": "鞍钢股份 2021-2025 年报现金流量表：钢铁重工业周期调整期内未发生股权并购现金支出。"
     },
     {
       "ticker": "2328.HK",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms8je5i10001rsr2l3h6kc89",
+      "locator": "中国财险 2021-2025 年报现金流量表",
       "evidence": "中国财险 2021-2025 年报现金流量表：财产保险主营业务在部分财年无收购附属公司现金支出。"
     },
     {
       "ticker": "508000.SS",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkfjvq00009oy238a0ev7ba",
+      "locator": "华安张江产业园 REIT 2021-2025 年报现金流量表",
       "evidence": "华安张江产业园 REIT 2021-2025 年报现金流量表：公募 REIT 法定组织架构与封闭运作机制不涉及一般工商业并购业务支出。"
     },
     {
       "ticker": "508000.SS",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkfjvq00009oy238a0ev7ba",
+      "locator": "华安张江产业园 REIT 2021-2025 年报现金流量表",
       "evidence": "华安张江产业园 REIT 2021-2025 年报现金流量表：公募 REIT 法定组织架构与封闭运作机制不涉及一般工商业并购业务支出。"
     },
     {
       "ticker": "600276.SS",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunylh320001pguo5jdj269m",
+      "locator": "恒瑞医药 2021-2025 年报现金流量表",
       "evidence": "恒瑞医药 2021-2025 年报现金流量表：自主研发为主，部分历史财年无对外控股型并购支出。"
     },
     {
       "ticker": "600276.SS",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunylh320001pguo5jdj269m",
+      "locator": "恒瑞医药 2021-2025 年报现金流量表",
       "evidence": "恒瑞医药 2021-2025 年报现金流量表：自主研发为主，部分历史财年无对外控股型并购支出。"
     },
     {
       "ticker": "600519.SS",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms2wizd5002trsoerejyk2xp",
+      "locator": "贵州茅台 2021-2025 年报现金流量表",
       "evidence": "贵州茅台 2021-2025 年报现金流量表：采用专注主业战略，现金流量表'取得子公司及其他营业单位支付的现金净额'连续五年均为 0，无对外并购活动。"
     },
     {
       "ticker": "600519.SS",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms2wizd5002trsoerejyk2xp",
+      "locator": "贵州茅台 2021-2025 年报现金流量表",
       "evidence": "贵州茅台 2021-2025 年报现金流量表：采用专注主业战略，现金流量表'取得子公司及其他营业单位支付的现金净额'连续五年均为 0，无对外并购活动。"
     },
     {
       "ticker": "601319.SS",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkf5nre000boyobh34k2p0w",
+      "locator": "中国人保 2021-2025 年报现金流量表",
       "evidence": "中国人保 2021-2025 年报现金流量表：部分财年无重大对外收购子公司现金流支出。"
     },
     {
       "ticker": "AAPL",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3h4alo0001rs6du0khklwq",
+      "locator": "Form 10-K consolidated statements of cash flows",
       "evidence": "Apple Inc 2025 Form 10-K consolidated statements of cash flows: business acquisitions net of cash acquired were zero in recent fiscal periods."
     },
     {
       "ticker": "AAPL",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3h4alo0001rs6du0khklwq",
+      "locator": "Form 10-K consolidated statements of cash flows",
       "evidence": "Apple Inc 2025 Form 10-K consolidated statements of cash flows: business acquisitions net of cash acquired were zero in recent fiscal periods."
     },
     {
       "ticker": "PGR",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuh4kutw000bpg3yjyyj8sai",
+      "locator": "Form 10-K cash flows",
       "evidence": "Progressive Corp 2025 Form 10-K cash flows: property-casualty operations had no material business acquisition cash outflows in select fiscal years."
     },
     {
       "ticker": "000002.SZ",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuug5k6l0001pg1jbjjwv0fr",
+      "locator": "万科A 2021-2025 年报",
       "evidence": "万科A 2021-2025 年报：仅在个别财年实施回购，其余历史年度筹资活动无股票回购支出。"
     },
     {
       "ticker": "000002.SZ",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuug5k6l0001pg1jbjjwv0fr",
+      "locator": "万科A 2021-2025 年报",
       "evidence": "万科A 2021-2025 年报：仅在个别财年实施回购，其余历史年度筹资活动无股票回购支出。"
     },
     {
       "ticker": "000009.SZ",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuom2xm50001pg371u20nvlc",
+      "locator": "中国宝安 2021-2025 年报现金流量表",
       "evidence": "中国宝安 2021-2025 年报现金流量表：筹资活动无股份回购现金流支出。"
     },
     {
       "ticker": "000009.SZ",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuom2xm50001pg371u20nvlc",
+      "locator": "中国宝安 2021-2025 年报现金流量表",
       "evidence": "中国宝安 2021-2025 年报现金流量表：筹资活动无股份回购现金流支出。"
     },
     {
       "ticker": "0001.HK",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunwwhfn0001pgvp92oqhcf8",
+      "locator": "长和 2021-2025 年报",
       "evidence": "长和 2021-2025 年报：部分财年未开展二级市场股份回购，现金流量表相应期间回购行为未发生。"
     },
     {
       "ticker": "0001.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunwwhfn0001pgvp92oqhcf8",
+      "locator": "长和 2021-2025 年报",
       "evidence": "长和 2021-2025 年报：部分财年未开展二级市场股份回购，现金流量表相应期间回购行为未发生。"
     },
     {
       "ticker": "0002.HK",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuu9nmn7000bpglbtcoh0qge",
+      "locator": "中电控股 2021-2025 年报",
       "evidence": "中电控股 2021-2025 年报：稳健公用事业长期以稳定股息为主，历史年度未实施普通股回购。"
     },
     {
       "ticker": "0002.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuu9nmn7000bpglbtcoh0qge",
+      "locator": "中电控股 2021-2025 年报",
       "evidence": "中电控股 2021-2025 年报：稳健公用事业长期以稳定股息为主，历史年度未实施普通股回购。"
     },
     {
       "ticker": "000532.SZ",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvx3dc8w0001pglx2q7f9d7w",
+      "locator": "华金资本 2021-2025 年报现金流量表",
       "evidence": "华金资本 2021-2025 年报现金流量表：报告期内未发生股票回购。"
     },
     {
       "ticker": "0347.HK",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuo98usp0001pgjw6r4d3k4x",
+      "locator": "鞍钢股份 2021-2025 年报",
       "evidence": "鞍钢股份 2021-2025 年报：筹资活动现金流量表显示报告期内未进行股份回购。"
     },
     {
       "ticker": "0347.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuo98usp0001pgjw6r4d3k4x",
+      "locator": "鞍钢股份 2021-2025 年报",
       "evidence": "鞍钢股份 2021-2025 年报：筹资活动现金流量表显示报告期内未进行股份回购。"
     },
     {
       "ticker": "0522.HK",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuracbix000bpgmhj5ymh6ro",
+      "locator": "ASMPT 2021-2025 年报",
       "evidence": "ASMPT 2021-2025 年报：部分财年未开展股份回购，筹资活动现金流未发生回购支出。"
     },
     {
       "ticker": "0522.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuracbix000bpgmhj5ymh6ro",
+      "locator": "ASMPT 2021-2025 年报",
       "evidence": "ASMPT 2021-2025 年报：部分财年未开展股份回购，筹资活动现金流未发生回购支出。"
     },
     {
       "ticker": "0806.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvw2j6d000bpg5qut6sjhln",
+      "locator": "惠理集团 2021-2025 年报",
       "evidence": "惠理集团 2021-2025 年报：资产管理机构在部分财年未实施股份回购。"
     },
     {
       "ticker": "2328.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms8je5i10001rsr2l3h6kc89",
+      "locator": "中国财险 2021-2025 年报现金流量表",
       "evidence": "中国财险 2021-2025 年报现金流量表：筹资活动现金流量表显示连续五年未实施股份回购。"
     },
     {
       "ticker": "2388.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunqhtz60001pgosmgmbci2h",
+      "locator": "中银香港 2021-2025 年报现金流量表",
       "evidence": "中银香港 2021-2025 年报现金流量表：监管资本与稳健流动性要求下，未发生普通股股份回购现金支出。"
     },
     {
       "ticker": "508000.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkfjvq00009oy238a0ev7ba",
+      "locator": "华安张江产业园 REIT 2021-2025 年报",
       "evidence": "华安张江产业园 REIT 2021-2025 年报：公募基础设施证券封闭式运作，无基金份额回购注销机制。"
     },
     {
       "ticker": "508000.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkfjvq00009oy238a0ev7ba",
+      "locator": "华安张江产业园 REIT 2021-2025 年报",
       "evidence": "华安张江产业园 REIT 2021-2025 年报：公募基础设施证券封闭式运作，无基金份额回购注销机制。"
     },
     {
       "ticker": "600036.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms8hejxm002trso4lr504emr",
+      "locator": "招商银行 2021-2025 年报",
       "evidence": "招商银行 2021-2025 年报：中国商业银行依据资本管理办法与监管要求，不开展普通股二级市场回购注销。"
     },
     {
       "ticker": "600900.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmsgwtuic002trsmur3dt8ted",
+      "locator": "长江电力 2021-2025 年报",
       "evidence": "长江电力 2021-2025 年报：公用事业龙头以高比例分红政策回报股东，未实施股票回购。"
     },
     {
       "ticker": "600900.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmsgwtuic002trsmur3dt8ted",
+      "locator": "长江电力 2021-2025 年报",
       "evidence": "长江电力 2021-2025 年报：公用事业龙头以高比例分红政策回报股东，未实施股票回购。"
     },
     {
       "ticker": "601318.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunl6bhg002jpgafrh2jdqz0",
+      "locator": "中国平安 2021-2025 年报",
       "evidence": "中国平安 2021-2025 年报：仅在个别特定年度实施核心员工或 A 股回购方案，其余年度未发生回购。"
     },
     {
       "ticker": "601319.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmvkf5nre000boyobh34k2p0w",
+      "locator": "中国人保 2021-2025 年报现金流量表",
       "evidence": "中国人保 2021-2025 年报现金流量表：国有控股金融保险集团筹资活动无回购股票现金流出。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报",
       "evidence": "中芯国际 2021-2025 年报：资本开支高峰期内部分历史年度未实施股份回购。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "CA-08",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "CA-09",
       "status": "not_occurred",
+      "years": [
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "CA-10",
       "status": "not_occurred",
+      "years": [
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "CA-11",
       "status": "not_occurred",
+      "years": [
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "GR-18",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报利润分配预案",
       "evidence": "中芯国际 2021-2025 年报利润分配预案：处于先进制程重资本开支期，未进行现金分红；分红及派生分配指标未发生。"
     },
     {
       "ticker": "688981.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuvpiuco0001pguco4znp1ez",
+      "locator": "中芯国际 2021-2025 年报",
       "evidence": "中芯国际 2021-2025 年报：资本开支高峰期内部分历史年度未实施股份回购。"
     },
     {
       "ticker": "BRK-B",
       "metricId": "CA-08",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3qay8h0002rsg64udm8uvd",
+      "locator": "Form 10-K Item 5 & p. K-48)",
       "evidence": "Berkshire Hathaway does not pay cash dividends (2025 Form 10-K Item 5 & p. K-48); dividend payout and dividend-derived returns did not occur."
     },
     {
       "ticker": "BRK-B",
       "metricId": "GR-18",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3qay8h0002rsg64udm8uvd",
+      "locator": "Form 10-K Item 5 & p. K-48)",
       "evidence": "Berkshire Hathaway does not pay cash dividends (2025 Form 10-K Item 5 & p. K-48); dividend payout and dividend-derived returns did not occur."
     },
     {
       "ticker": "NEE",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021
+      ],
+      "sourceId": "cmugvj8hx0003pgv03uwzsdtc",
+      "locator": "Form 10-K cash flows",
       "evidence": "NextEra Energy 2025 Form 10-K cash flows: regulated utility growth funded via capex; no share repurchase program executed in the period."
     },
     {
       "ticker": "NEE",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmugvj8hx0003pgv03uwzsdtc",
+      "locator": "Form 10-K cash flows",
       "evidence": "NextEra Energy 2025 Form 10-K cash flows: regulated utility growth funded via capex; no share repurchase program executed in the period."
     },
     {
       "ticker": "000776.SZ",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmv1lq13u0001pgk3q6whmbu6",
+      "locator": "广发证券 2021-2025 年报",
       "evidence": "广发证券 2021-2025 年报：部分历史年度未实施股票回购。"
     },
     {
       "ticker": "002230.SZ",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuz6280l000bpgoemqrdln5w",
+      "locator": "科大讯飞 2021-2025 年报",
       "evidence": "科大讯飞 2021-2025 年报：部分历史年度未实施股票回购。"
     },
     {
       "ticker": "002230.SZ",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuz6280l000bpgoemqrdln5w",
+      "locator": "科大讯飞 2021-2025 年报",
       "evidence": "科大讯飞 2021-2025 年报：部分历史年度未实施股票回购。"
     },
     {
       "ticker": "0388.HK",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuo595wv0001pgsbt69gree1",
+      "locator": "香港交易所 2021-2025 年报现金流量表",
       "evidence": "香港交易所 2021-2025 年报现金流量表：除伦敦金属交易所历史整合外，部分年度无并购支出。"
     },
     {
       "ticker": "2020.HK",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuoo3e680001pgmmsqqpdp1w",
+      "locator": "安踏体育 2021-2025 年报",
       "evidence": "安踏体育 2021-2025 年报：部分历史年度筹资活动未发生股份回购现金支出。"
     },
     {
       "ticker": "2020.HK",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuoo3e680001pgmmsqqpdp1w",
+      "locator": "安踏体育 2021-2025 年报",
       "evidence": "安踏体育 2021-2025 年报：部分历史年度筹资活动未发生股份回购现金支出。"
     },
     {
       "ticker": "600276.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunylh320001pguo5jdj269m",
+      "locator": "恒瑞医药 2021-2025 年报",
       "evidence": "恒瑞医药 2021-2025 年报：部分历史财年未启动股份回购方案。"
     },
     {
       "ticker": "600276.SS",
       "metricId": "GR-13",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunylh320001pguo5jdj269m",
+      "locator": "恒瑞医药 2021-2023 年报资产负债表",
       "evidence": "恒瑞医药 2021-2023 年报资产负债表：现金流充沛，短期借款与一年内到期的非流动负债在历史年度均为 0。"
     },
     {
       "ticker": "600276.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmunylh320001pguo5jdj269m",
+      "locator": "恒瑞医药 2021-2025 年报",
       "evidence": "恒瑞医药 2021-2025 年报：部分历史财年未启动股份回购方案。"
     },
     {
       "ticker": "600519.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms2wizd5002trsoerejyk2xp",
+      "locator": "贵州茅台 2021-2025 年报",
       "evidence": "贵州茅台 2021-2025 年报：历史上仅在 2024 年首次启动注销式回购，2021-2023 年未发生股票回购。"
     },
     {
       "ticker": "600519.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cms2wizd5002trsoerejyk2xp",
+      "locator": "贵州茅台 2021-2025 年报",
       "evidence": "贵州茅台 2021-2025 年报：历史上仅在 2024 年首次启动注销式回购，2021-2023 年未发生股票回购。"
     },
     {
       "ticker": "600900.SS",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmsgwtuic002trsmur3dt8ted",
+      "locator": "长江电力 2021-2025 年报现金流量表",
       "evidence": "长江电力 2021-2025 年报现金流量表：大型水电注入以集团划转或定向增发为主，部分年度现金流量表现金并购支出为 0。"
     },
     {
       "ticker": "600900.SS",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmsgwtuic002trsmur3dt8ted",
+      "locator": "长江电力 2021-2025 年报现金流量表",
       "evidence": "长江电力 2021-2025 年报现金流量表：大型水电注入以集团划转或定向增发为主，部分年度现金流量表现金并购支出为 0。"
     },
     {
       "ticker": "601899.SS",
       "metricId": "CA-07",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmul0g0qt002lpgdjknwuwu5b",
+      "locator": "紫金矿业 2021-2025 年报",
       "evidence": "紫金矿业 2021-2025 年报：部分历史财年未实施股票回购。"
     },
     {
       "ticker": "601899.SS",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmul0g0qt002lpgdjknwuwu5b",
+      "locator": "紫金矿业 2021-2025 年报",
       "evidence": "紫金矿业 2021-2025 年报：部分历史财年未实施股票回购。"
     },
     {
       "ticker": "BX",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuaqli4f015loyky2tw1ggwl",
+      "locator": "Blackstone Inc 2025 Form 10-K",
       "evidence": "Blackstone Inc 2025 Form 10-K: share repurchases occurred in select years; zero in other historical periods."
     },
     {
       "ticker": "CME",
       "metricId": "GR-19",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuhchek30003pgjhgp5jpdoa",
+      "locator": "CME Group 2025 Form 10-K",
       "evidence": "CME Group 2025 Form 10-K: capital returned predominantly via annual and special dividends; repurchases zero in select fiscal years."
     },
     {
       "ticker": "LEN",
       "metricId": "CA-05",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K statement of cash flows",
       "evidence": "Lennar Corp 2025 Form 10-K statement of cash flows: homebuilding operations executed land acquisitions rather than corporate M&A in select fiscal years."
     },
     {
       "ticker": "LEN",
       "metricId": "GR-20",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmp3oq0mq0002rsaq452z07cp",
+      "locator": "Form 10-K statement of cash flows",
       "evidence": "Lennar Corp 2025 Form 10-K statement of cash flows: homebuilding operations executed land acquisitions rather than corporate M&A in select fiscal years."
     },
     {
       "ticker": "SPG",
       "metricId": "GR-13",
       "status": "not_occurred",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuhnlxyv000fpgsvg2fs9m06",
+      "locator": "Form 10-K Note 7",
       "evidence": "Simon Property Group 2025 Form 10-K Note 7: short-term unsecured commercial paper notes were not issued in FY2021-FY2023."
-    },
-    {
-      "ticker": "0700.HK",
-      "metricId": "GD-21",
-      "status": "not_disclosed",
-      "evidence": "腾讯控股综合损益表未单独列示研发开支（并入一般及行政开支），导致派生研发费用率无法计算。"
-    },
-    {
-      "ticker": "000532.SZ",
-      "metricId": "FS-02",
-      "status": "not_disclosed",
-      "evidence": "华金资本年报主营业务按项目投资与资产管理等划分，但在法定综合利润表主表中未单列'资产管理费收入'独立科目。"
-    },
-    {
-      "ticker": "0806.HK",
-      "metricId": "FS-02",
-      "status": "not_disclosed",
-      "evidence": "惠理集团主要收入为管理费及表现费，财务报表主表列示为主营收益/营业额，未以独立标准科目列报资产管理费收入。"
-    },
-    {
-      "ticker": "BX",
-      "metricId": "FS-02",
-      "status": "not_disclosed",
-      "evidence": "Blackstone 10-K 报表将管理费列入主营业务收入细分（分部/附注），标准 GAAP 综合损益主表采用总营收及分部呈现。"
-    },
-    {
-      "ticker": "0388.HK",
-      "metricId": "GR-27",
-      "status": "not_disclosed",
-      "evidence": "香港交易所综合损益表将资金投资回报列入'投资收益净额'及保证金投资回报，未单独采用标准非金融类投资收益主表科目。"
-    },
-    {
-      "ticker": "BRK-B",
-      "metricId": "GR-27",
-      "status": "not_disclosed",
-      "evidence": "Berkshire Hathaway 10-K 利润表将投资损益区分为 Investment gains/losses，未合并为单一确定性 InvestmentIncome 主表科目。"
-    },
-    {
-      "ticker": "BX",
-      "metricId": "GR-27",
-      "status": "not_disclosed",
-      "evidence": "Blackstone 10-K 损益表以管理费、业绩报酬及自有资金投资回报细分列示，未列报通用 InvestmentIncome 科目。"
     },
     {
       "ticker": "CME",
       "metricId": "GR-27",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmuhchek30003pgjhgp5jpdoa",
+      "locator": "CME Group 作为衍生品交易所，主营为交易及清算费用，综合损益表中非经常性投资收益未单列或未发生。",
       "evidence": "CME Group 作为衍生品交易所，主营为交易及清算费用，综合损益表中非经常性投资收益未单列或未发生。"
     },
     {
       "ticker": "JPM",
       "metricId": "GR-27",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmphxzuxs0001rs3ngw7pcube",
+      "locator": "Annual Report / Consolidated Financial Statements",
       "evidence": "JPMorgan Chase 综合损益表按净利息收入及非利息收入列报，投资及交易损益属于非利息收入子项，未单独列示为通用 InvestmentIncome 主表项。"
     },
     {
       "ticker": "MET",
       "metricId": "GR-27",
       "status": "not_disclosed",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "sourceId": "cmui0659y001xpglv7cghw3rf",
+      "locator": "Annual Report / Consolidated Financial Statements",
       "evidence": "MetLife 作为寿险公司，财报主表采用净投资收益（NetInvestmentIncome，已实现 5/5 年），未单列通用投资收益。"
-    },
-    {
-      "ticker": "0806.HK",
-      "metricId": "GR-27",
-      "status": "not_disclosed",
-      "evidence": "惠理集团历史部分年度未在综合损益主表单独列示投资收益，部分收益归入金融资产公允价值变动及营业额。"
     }
   ]
 }

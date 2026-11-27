@@ -93,8 +93,12 @@ HK_ITEM_NAME_MAP: dict[str, str] = {
     "保险合同负债": "InsuranceContractLiabilities",
     "保险准备金": "InsuranceContractLiabilities",
     "合约负债": "ContractLiabilities",
+    "预收款项": "ContractLiabilities",
     "再保险资产": "ReinsuranceAssets",
     "客户贷款及垫款净额": "NetLoans",
+    "客户贷款及其他款项": "NetLoans",
+    "减值及拨备": "ProvisionForCreditLosses",
+    "呆坏帐准备": "ProvisionForCreditLosses",
     # 现金流量表 (cash flow statement)
     "经营业务现金净额": "OperatingCashFlow",
     "投资业务现金净额": "InvestingCashFlow",
@@ -268,12 +272,13 @@ if CANONICAL_DICT_PATH.exists():
 
 
 def fetch_hk_records(code: str, from_year: int = 2020) -> list[dict[str, object]]:
+    hk_code = code.zfill(5)
     records: list[dict[str, object]] = []
     # (period_end, date_type_code) -> { line_item: value }
     raw_hk: dict[tuple[str, str], dict[str, float]] = {}
 
     for statement in HK_STATEMENTS:
-        df = ak.stock_financial_hk_report_em(stock=code, symbol=statement, indicator="报告期")
+        df = ak.stock_financial_hk_report_em(stock=hk_code, symbol=statement, indicator="报告期")
         for _, row in df.iterrows():
             item_name = str(row.get("STD_ITEM_NAME", "")).strip()
             line_item = HK_ITEM_NAME_MAP.get(item_name)
@@ -359,7 +364,7 @@ def fetch_hk_records(code: str, from_year: int = 2020) -> list[dict[str, object]
 
     # Fetch latest issued shares (CommonStockSharesOutstanding) via HK financial indicator
     try:
-        ind_df = ak.stock_hk_financial_indicator_em(symbol=code)
+        ind_df = ak.stock_hk_financial_indicator_em(symbol=hk_code)
         if ind_df is not None and not ind_df.empty and "已发行股本(股)" in ind_df.columns:
             raw_shs = to_scalar(ind_df["已发行股本(股)"].iloc[0])
             if raw_shs is not None and raw_shs > 0:

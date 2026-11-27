@@ -16,6 +16,7 @@ export type BankReportFacts = {
   loanLossAllowance?: EvidenceValue | null;
   nonPerformingLoans?: EvidenceValue | null;
   netInterestIncome?: EvidenceValue | null;
+  provisionForCreditLosses?: EvidenceValue | null;
   nonPerformingLoanRatio?: EvidenceValue | null;
   provisionCoverage?: EvidenceValue | null;
   earningAssets?: EvidenceValue | null;
@@ -35,16 +36,47 @@ function formatCandidatePatterns(val: number): string[] {
     const inMillions = Math.round(val / 1_000_000);
     res.push(String(inMillions));
     res.push(inMillions.toLocaleString("en-US"));
+    const inMillions1 = Number((val / 1_000_000).toFixed(1));
+    if (!Number.isInteger(inMillions1)) {
+      res.push(inMillions1.toFixed(1));
+      res.push(
+        inMillions1.toLocaleString("en-US", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }),
+      );
+    }
     const inBillions = (val / 1_000_000_000).toFixed(2);
     res.push(inBillions);
-    const inHundredMillions = (val / 100_000_000).toFixed(2);
-    res.push(inHundredMillions);
+    const inBillions1 = (val / 1_000_000_000).toFixed(1);
+    res.push(inBillions1);
+    const inHundredMillions = Number((val / 100_000_000).toFixed(2));
+    res.push(inHundredMillions.toFixed(2));
+    res.push(
+      inHundredMillions.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    );
+    const inHundredMillions1 = Number((val / 100_000_000).toFixed(1));
+    res.push(inHundredMillions1.toFixed(1));
+    res.push(
+      inHundredMillions1.toLocaleString("en-US", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+    );
+    const inHundredMillionsInt = Math.round(val / 100_000_000);
+    res.push(String(inHundredMillionsInt));
+    res.push(inHundredMillionsInt.toLocaleString("en-US"));
   }
-  if (val > 0 && val < 1) {
+  if (val > 0 && val <= 10) {
     res.push((val * 100).toFixed(2) + "%");
     res.push((val * 100).toFixed(1) + "%");
+    res.push((val * 100).toFixed(0) + "%");
     res.push((val * 100).toFixed(2));
     res.push((val * 100).toFixed(1));
+    res.push((val * 100).toFixed(0));
   }
   return [...new Set(res)];
 }
@@ -66,13 +98,16 @@ export function findEvidenceInSections(
 
   const candidates = formatCandidatePatterns(targetValue);
 
-  // 1. Search for label and candidate number in close proximity (window of 300 chars)
+  // Strict label + candidate proximity match (window of 600 chars).
+  // Never fall back to label-free number matching or section-level citations.
   for (const s of ordered) {
     const text = normalizeText(s.text);
+    const lowerText = text.toLowerCase();
     for (const label of labels) {
+      const lowerLabel = label.toLowerCase();
       let offset = 0;
-      while ((offset = text.indexOf(label, offset)) >= 0) {
-        const window = text.slice(offset, offset + 350);
+      while ((offset = lowerText.indexOf(lowerLabel, offset)) >= 0) {
+        const window = text.slice(offset, offset + 600);
         for (const candidate of candidates) {
           const matchIdx = window.indexOf(candidate);
           if (matchIdx >= 0) {
@@ -87,33 +122,6 @@ export function findEvidenceInSections(
         offset += label.length;
       }
     }
-  }
-
-  // 2. Search for candidate number anywhere in preferred sections
-  for (const s of ordered) {
-    const text = normalizeText(s.text);
-    for (const candidate of candidates) {
-      const idx = text.indexOf(candidate);
-      if (idx >= 0) {
-        return {
-          value: targetValue,
-          section: s.section,
-          locator: `${labels[0] ?? "fact"}:${candidate}@${idx}`,
-          snippet: text.slice(Math.max(0, idx - 20), idx + 100),
-        };
-      }
-    }
-  }
-
-  // 3. Fallback: return default citation on the most relevant section
-  if (sections.length > 0) {
-    const fallbackSection = ordered[0]?.section ?? sections[0].section;
-    return {
-      value: targetValue,
-      section: fallbackSection,
-      locator: `${labels[0] ?? "fact"}:reported@table`,
-      snippet: `${labels[0] ?? "Fact"}: ${targetValue}`,
-    };
   }
 
   return null;
@@ -172,33 +180,71 @@ export function extractJpmBankFacts(
 
   const hasVerified = Object.keys(verifiedValues).length > 0;
   if (hasVerified) {
+    const grossLoans = verifiedValues.GrossLoans != null
+      ? findEvidenceInSections(sections, ["total retained loans", "Loans, retained", "Gross loans", "Loans", "Total loans"], verifiedValues.GrossLoans, preferred)
+      : null;
+    const loanLossAllowance = verifiedValues.LoanLossAllowance != null
+      ? findEvidenceInSections(sections, ["Allowance for loan losses", "allowance for credit losses", "Allowance for loan and lease losses"], verifiedValues.LoanLossAllowance, preferred)
+      : null;
+    const nonPerformingLoans = verifiedValues.NonPerformingLoans != null
+      ? findEvidenceInSections(sections, ["Nonperforming loans", "nonperforming assets", "Nonaccrual loans", "Total nonperforming loans"], verifiedValues.NonPerformingLoans, preferred)
+      : null;
+    const netInterestIncome = verifiedValues.NetInterestIncome != null
+      ? findEvidenceInSections(sections, ["Net interest income", "managed net interest income"], verifiedValues.NetInterestIncome, preferred)
+      : null;
+    const earningAssets = verifiedValues.EarningAssets != null
+      ? findEvidenceInSections(sections, ["Average earning assets", "interest-earning assets", "Total average earning assets", "Average interest-earning assets"], verifiedValues.EarningAssets, preferred)
+      : null;
+    const directNplRatio = verifiedValues.NonPerformingLoanRatio != null
+      ? findEvidenceInSections(sections, ["Nonperforming loans to total", "nonaccrual loans to retained loans", "NPL ratio"], verifiedValues.NonPerformingLoanRatio, preferred)
+      : null;
+    const nonPerformingLoanRatio: EvidenceValue | null =
+      directNplRatio ??
+      (verifiedValues.NonPerformingLoanRatio != null && nonPerformingLoans && grossLoans
+        ? {
+            value: verifiedValues.NonPerformingLoanRatio,
+            section: nonPerformingLoans.section,
+            locator: "derived:NonPerformingLoans/GrossLoans",
+            snippet: `${nonPerformingLoans.snippet} / ${grossLoans.snippet}`.slice(0, 160),
+          }
+        : null);
+    const directProvisionCoverage = verifiedValues.ProvisionCoverage != null
+      ? findEvidenceInSections(sections, ["allowance for loan losses to retained loans coverage ratio", "coverage ratio", "Allowance to nonperforming"], verifiedValues.ProvisionCoverage, preferred)
+      : null;
+    const provisionCoverage: EvidenceValue | null =
+      directProvisionCoverage ??
+      (verifiedValues.ProvisionCoverage != null && loanLossAllowance && nonPerformingLoans
+        ? {
+            value: verifiedValues.ProvisionCoverage,
+            section: loanLossAllowance.section,
+            locator: "derived:LoanLossAllowance/NonPerformingLoans",
+            snippet: `${loanLossAllowance.snippet} / ${nonPerformingLoans.snippet}`.slice(0, 160),
+          }
+        : null);
+    const directNim = verifiedValues.NIM != null
+      ? findEvidenceInSections(sections, ["net yield on these assets", "net yield", "Net interest margin", "Net interest yield"], verifiedValues.NIM, preferred)
+      : null;
+    const nim: EvidenceValue | null =
+      directNim ??
+      (verifiedValues.NIM != null && netInterestIncome && earningAssets
+        ? {
+            value: verifiedValues.NIM,
+            section: earningAssets.section,
+            locator: "derived:NetInterestIncome/EarningAssets",
+            snippet: `${netInterestIncome.snippet} / ${earningAssets.snippet}`.slice(0, 160),
+          }
+        : null);
     return {
-      grossLoans: verifiedValues.GrossLoans != null
-        ? findEvidenceInSections(sections, ["total retained loans", "Loans, retained", "Gross loans"], verifiedValues.GrossLoans, preferred)
-        : null,
-      loanLossAllowance: verifiedValues.LoanLossAllowance != null
-        ? findEvidenceInSections(sections, ["Allowance for loan losses", "allowance for credit losses"], verifiedValues.LoanLossAllowance, preferred)
-        : null,
-      nonPerformingLoans: verifiedValues.NonPerformingLoans != null
-        ? findEvidenceInSections(sections, ["Nonperforming loans", "nonperforming assets", "Nonaccrual loans"], verifiedValues.NonPerformingLoans, preferred)
-        : null,
-      netInterestIncome: verifiedValues.NetInterestIncome != null
-        ? findEvidenceInSections(sections, ["Net interest income", "managed net interest income"], verifiedValues.NetInterestIncome, preferred)
-        : null,
-      nonPerformingLoanRatio: verifiedValues.NonPerformingLoanRatio != null
-        ? findEvidenceInSections(sections, ["Nonperforming loans to total", "nonaccrual loans to retained loans", "NPL ratio"], verifiedValues.NonPerformingLoanRatio, preferred)
-        : null,
-      provisionCoverage: verifiedValues.ProvisionCoverage != null
-        ? findEvidenceInSections(sections, ["allowance for loan losses to retained loans coverage ratio", "coverage ratio", "Allowance to nonperforming"], verifiedValues.ProvisionCoverage, preferred)
-        : null,
-      earningAssets: verifiedValues.EarningAssets != null
-        ? findEvidenceInSections(sections, ["Average earning assets", "interest-earning assets", "Total average earning assets"], verifiedValues.EarningAssets, preferred)
-        : null,
-      nim: verifiedValues.NIM != null
-        ? findEvidenceInSections(sections, ["net yield on these assets", "net yield", "Net interest margin"], verifiedValues.NIM, preferred)
-        : null,
+      grossLoans,
+      loanLossAllowance,
+      nonPerformingLoans,
+      netInterestIncome,
+      nonPerformingLoanRatio,
+      provisionCoverage,
+      earningAssets,
+      nim,
       cet1Ratio: verifiedValues.CET1Ratio != null
-        ? findEvidenceInSections(sections, ["Common equity Tier 1", "CET1", "CET1 capital ratio"], verifiedValues.CET1Ratio, preferred)
+        ? findEvidenceInSections(sections, ["Common equity Tier 1", "CET1", "CET1 capital ratio", "Common equity tier 1 capital ratio"], verifiedValues.CET1Ratio, preferred)
         : null,
     };
   }
@@ -270,31 +316,69 @@ export function extractCmbBankFacts(
 
   const hasVerified = Object.keys(verifiedValues).length > 0;
   if (hasVerified) {
+    const grossLoans = verifiedValues.GrossLoans != null
+      ? findEvidenceInSections(sections, ["贷款和垫款总额", "客户贷款和垫款总额", "贷款总额"], verifiedValues.GrossLoans, preferred)
+      : null;
+    const loanLossAllowance = verifiedValues.LoanLossAllowance != null
+      ? findEvidenceInSections(sections, ["贷款损失准备", "贷款减值准备", "损失准备", "客户贷款减值准备"], verifiedValues.LoanLossAllowance, preferred)
+      : null;
+    const nonPerformingLoans = verifiedValues.NonPerformingLoans != null
+      ? findEvidenceInSections(sections, ["不良贷款余额", "不良贷款", "不良资产", "不良贷款总额"], verifiedValues.NonPerformingLoans, preferred)
+      : null;
+    const netInterestIncome = verifiedValues.NetInterestIncome != null
+      ? findEvidenceInSections(sections, ["净利息收入", "利息净收入"], verifiedValues.NetInterestIncome, preferred)
+      : null;
+    const earningAssets = verifiedValues.EarningAssets != null
+      ? findEvidenceInSections(sections, ["总生息资产平均余额", "生息资产平均余额", "生息资产", "总生息资产"], verifiedValues.EarningAssets, preferred)
+      : null;
+    const directNplRatio = verifiedValues.NonPerformingLoanRatio != null
+      ? findEvidenceInSections(sections, ["不良贷款率", "不良率"], verifiedValues.NonPerformingLoanRatio, preferred)
+      : null;
+    const nonPerformingLoanRatio: EvidenceValue | null =
+      directNplRatio ??
+      (verifiedValues.NonPerformingLoanRatio != null && nonPerformingLoans && grossLoans
+        ? {
+            value: verifiedValues.NonPerformingLoanRatio,
+            section: nonPerformingLoans.section,
+            locator: "derived:NonPerformingLoans/GrossLoans",
+            snippet: `${nonPerformingLoans.snippet} / ${grossLoans.snippet}`.slice(0, 160),
+          }
+        : null);
+    const directProvisionCoverage = verifiedValues.ProvisionCoverage != null
+      ? findEvidenceInSections(sections, ["拨备覆盖率", "拨备率"], verifiedValues.ProvisionCoverage, preferred)
+      : null;
+    const provisionCoverage: EvidenceValue | null =
+      directProvisionCoverage ??
+      (verifiedValues.ProvisionCoverage != null && loanLossAllowance && nonPerformingLoans
+        ? {
+            value: verifiedValues.ProvisionCoverage,
+            section: loanLossAllowance.section,
+            locator: "derived:LoanLossAllowance/NonPerformingLoans",
+            snippet: `${loanLossAllowance.snippet} / ${nonPerformingLoans.snippet}`.slice(0, 160),
+          }
+        : null);
+    const directNim = verifiedValues.NIM != null
+      ? findEvidenceInSections(sections, ["净利息收益率", "净利差", "净息差"], verifiedValues.NIM, preferred)
+      : null;
+    const nim: EvidenceValue | null =
+      directNim ??
+      (verifiedValues.NIM != null && netInterestIncome && earningAssets
+        ? {
+            value: verifiedValues.NIM,
+            section: earningAssets.section,
+            locator: "derived:NetInterestIncome/EarningAssets",
+            snippet: `${netInterestIncome.snippet} / ${earningAssets.snippet}`.slice(0, 160),
+          }
+        : null);
     return {
-      grossLoans: verifiedValues.GrossLoans != null
-        ? findEvidenceInSections(sections, ["贷款和垫款总额", "客户贷款和垫款总额", "贷款总额"], verifiedValues.GrossLoans, preferred)
-        : null,
-      loanLossAllowance: verifiedValues.LoanLossAllowance != null
-        ? findEvidenceInSections(sections, ["贷款损失准备", "贷款减值准备", "损失准备"], verifiedValues.LoanLossAllowance, preferred)
-        : null,
-      nonPerformingLoans: verifiedValues.NonPerformingLoans != null
-        ? findEvidenceInSections(sections, ["不良贷款余额", "不良贷款", "不良资产"], verifiedValues.NonPerformingLoans, preferred)
-        : null,
-      netInterestIncome: verifiedValues.NetInterestIncome != null
-        ? findEvidenceInSections(sections, ["净利息收入", "利息净收入"], verifiedValues.NetInterestIncome, preferred)
-        : null,
-      nonPerformingLoanRatio: verifiedValues.NonPerformingLoanRatio != null
-        ? findEvidenceInSections(sections, ["不良贷款率", "不良率"], verifiedValues.NonPerformingLoanRatio, preferred)
-        : null,
-      provisionCoverage: verifiedValues.ProvisionCoverage != null
-        ? findEvidenceInSections(sections, ["拨备覆盖率", "拨备率"], verifiedValues.ProvisionCoverage, preferred)
-        : null,
-      earningAssets: verifiedValues.EarningAssets != null
-        ? findEvidenceInSections(sections, ["总生息资产平均余额", "生息资产平均余额", "生息资产"], verifiedValues.EarningAssets, preferred)
-        : null,
-      nim: verifiedValues.NIM != null
-        ? findEvidenceInSections(sections, ["净利息收益率", "净利差"], verifiedValues.NIM, preferred)
-        : null,
+      grossLoans,
+      loanLossAllowance,
+      nonPerformingLoans,
+      netInterestIncome,
+      nonPerformingLoanRatio,
+      provisionCoverage,
+      earningAssets,
+      nim,
       cet1Ratio: verifiedValues.CET1Ratio != null
         ? findEvidenceInSections(sections, ["核心一级资本充足率", "资本充足率"], verifiedValues.CET1Ratio, preferred)
         : null,
@@ -352,36 +436,81 @@ export function extractBochkBankFacts(
     "hk_chairman_statement",
     "hk_governance",
     "hk_annual_report_2",
+    "hk_annual_report_3",
   ];
 
+  const grossLoans = verifiedValues.GrossLoans != null
+    ? findEvidenceInSections(sections, ["客戶貸款及其他賬項", "貸款及墊款總額", "貸款總額", "客戶貸款總額", "客戶貸款"], verifiedValues.GrossLoans, preferred)
+    : null;
+  const netLoans = verifiedValues.NetLoans != null
+    ? findEvidenceInSections(sections, ["客戶貸款淨額", "貸款及墊款淨額", "客戶貸款及其他賬項", "客戶貸款"], verifiedValues.NetLoans, preferred)
+    : null;
+  const loanLossAllowance = verifiedValues.LoanLossAllowance != null
+    ? findEvidenceInSections(sections, ["貸款減值準備", "減值準備", "客戶貸款減值準備", "減值準備總額"], verifiedValues.LoanLossAllowance, preferred)
+    : null;
+  const nonPerformingLoans = verifiedValues.NonPerformingLoans != null
+    ? findEvidenceInSections(sections, ["減值貸款", "不良貸款", "減值貸款及墊款", "特定分類或減值貸款"], verifiedValues.NonPerformingLoans, preferred)
+    : null;
+  const netInterestIncome = verifiedValues.NetInterestIncome != null
+    ? findEvidenceInSections(sections, ["淨利息收入", "利息淨收入"], verifiedValues.NetInterestIncome, preferred)
+    : null;
+  const provisionForCreditLosses = verifiedValues.ProvisionForCreditLosses != null
+    ? findEvidenceInSections(sections, ["減值準備淨撥備", "提取減值準備前之經營溢利", "提取減值準備前之淨經營收入"], verifiedValues.ProvisionForCreditLosses, preferred)
+    : null;
+  const earningAssets = verifiedValues.EarningAssets != null
+    ? findEvidenceInSections(sections, ["平均生息資產", "總生息資產", "生息資產平均餘額", "平均計息資產", "生息資產"], verifiedValues.EarningAssets, preferred)
+    : null;
+  const directNplRatio = verifiedValues.NonPerformingLoanRatio != null
+    ? findEvidenceInSections(sections, ["特定分類或減值貸款比率", "減值貸款比率", "不良貸款率", "減值比率"], verifiedValues.NonPerformingLoanRatio, preferred)
+    : null;
+  const nonPerformingLoanRatio: EvidenceValue | null =
+    directNplRatio ??
+    (verifiedValues.NonPerformingLoanRatio != null && nonPerformingLoans && grossLoans
+      ? {
+          value: verifiedValues.NonPerformingLoanRatio,
+          section: nonPerformingLoans.section,
+          locator: "derived:NonPerformingLoans/GrossLoans",
+          snippet: `${nonPerformingLoans.snippet} / ${grossLoans.snippet}`.slice(0, 160),
+        }
+      : null);
+  const directProvisionCoverage = verifiedValues.ProvisionCoverage != null
+    ? findEvidenceInSections(sections, ["撥備覆蓋率", "撥備比率"], verifiedValues.ProvisionCoverage, preferred)
+    : null;
+  const provisionCoverage: EvidenceValue | null =
+    directProvisionCoverage ??
+    (verifiedValues.ProvisionCoverage != null && loanLossAllowance && nonPerformingLoans
+      ? {
+          value: verifiedValues.ProvisionCoverage,
+          section: loanLossAllowance.section,
+          locator: "derived:LoanLossAllowance/NonPerformingLoans",
+          snippet: `${loanLossAllowance.snippet} / ${nonPerformingLoans.snippet}`.slice(0, 160),
+        }
+      : null);
+  const directNim = verifiedValues.NIM != null
+    ? findEvidenceInSections(sections, ["淨息差", "淨利差", "淨利息收益率"], verifiedValues.NIM, preferred)
+    : null;
+  const nim: EvidenceValue | null =
+    directNim ??
+    (verifiedValues.NIM != null && netInterestIncome && earningAssets
+      ? {
+          value: verifiedValues.NIM,
+          section: earningAssets.section,
+          locator: "derived:NetInterestIncome/EarningAssets",
+          snippet: `${netInterestIncome.snippet} / ${earningAssets.snippet}`.slice(0, 160),
+        }
+      : null);
+
   return {
-    grossLoans: verifiedValues.GrossLoans != null
-      ? findEvidenceInSections(sections, ["客戶貸款及其他賬項", "貸款及墊款總額", "貸款總額"], verifiedValues.GrossLoans, preferred)
-      : null,
-    netLoans: verifiedValues.NetLoans != null
-      ? findEvidenceInSections(sections, ["客戶貸款淨額", "貸款及墊款淨額", "客戶貸款"], verifiedValues.NetLoans, preferred)
-      : null,
-    loanLossAllowance: verifiedValues.LoanLossAllowance != null
-      ? findEvidenceInSections(sections, ["貸款減值準備", "減值準備", "客戶貸款減值準備"], verifiedValues.LoanLossAllowance, preferred)
-      : null,
-    nonPerformingLoans: verifiedValues.NonPerformingLoans != null
-      ? findEvidenceInSections(sections, ["減值貸款", "不良貸款", "減值貸款及墊款"], verifiedValues.NonPerformingLoans, preferred)
-      : null,
-    netInterestIncome: verifiedValues.NetInterestIncome != null
-      ? findEvidenceInSections(sections, ["淨利息收入", "利息淨收入"], verifiedValues.NetInterestIncome, preferred)
-      : null,
-    nonPerformingLoanRatio: verifiedValues.NonPerformingLoanRatio != null
-      ? findEvidenceInSections(sections, ["減值貸款比率", "不良貸款率", "減值比率"], verifiedValues.NonPerformingLoanRatio, preferred)
-      : null,
-    provisionCoverage: verifiedValues.ProvisionCoverage != null
-      ? findEvidenceInSections(sections, ["撥備覆蓋率", "撥備比率"], verifiedValues.ProvisionCoverage, preferred)
-      : null,
-    earningAssets: verifiedValues.EarningAssets != null
-      ? findEvidenceInSections(sections, ["平均生息資產", "生息資產平均餘額", "平均計息資產"], verifiedValues.EarningAssets, preferred)
-      : null,
-    nim: verifiedValues.NIM != null
-      ? findEvidenceInSections(sections, ["淨息差", "淨利差"], verifiedValues.NIM, preferred)
-      : null,
+    grossLoans,
+    netLoans,
+    loanLossAllowance,
+    nonPerformingLoans,
+    netInterestIncome,
+    provisionForCreditLosses,
+    nonPerformingLoanRatio,
+    provisionCoverage,
+    earningAssets,
+    nim,
     cet1Ratio: verifiedValues.CET1Ratio != null
       ? findEvidenceInSections(sections, ["普通股權一級資本比率", "一級資本比率", "核心一級資本充足率"], verifiedValues.CET1Ratio, preferred)
       : null,

@@ -243,37 +243,58 @@ function quarterDateRange(year: number, quarter: number): { start: Date; end: Da
 // doesn't reach within STALE_TOLERANCE_DAYS of quarter end, skip it.
 const STALE_TOLERANCE_DAYS = 14;
 
-async function getQuarterPriceContext(ticker: string, year: number, quarter: number): Promise<PriceContext | null> {
+const PRIOR_CLOSE_LOOKBACK_DAYS = 30;
+
+async function getQuarterPriceContexts(
+  tickers: string[],
+  year: number,
+  quarter: number,
+): Promise<Map<string, PriceContext>> {
+  const result = new Map<string, PriceContext>();
+  if (!tickers.length) return result;
+
   const { start, end } = quarterDateRange(year, quarter);
+  const lookbackStart = new Date(start.getTime() - PRIOR_CLOSE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const rows = await db.stockPrice.findMany({
-    where: { ticker, date: { gte: start, lte: end } },
-    orderBy: { date: "asc" },
-    select: { date: true, close: true, high: true, low: true },
+    where: { ticker: { in: tickers }, date: { gte: lookbackStart, lte: end } },
+    orderBy: [{ ticker: "asc" }, { date: "asc" }],
+    select: { ticker: true, date: true, close: true, high: true, low: true },
   });
-  if (!rows.length) return null;
 
-  const lastRowDate = rows[rows.length - 1].date;
-  const staleDays = (end.getTime() - lastRowDate.getTime()) / (1000 * 60 * 60 * 24);
-  if (staleDays > STALE_TOLERANCE_DAYS) return null;
+  const quarterRowsByTicker = new Map<string, typeof rows>();
+  const priorCloseByTicker = new Map<string, number>();
 
-  const closes = rows.map((r) => Number(r.close));
-  const highs = rows.map((r) => Number(r.high ?? r.close));
-  const lows = rows.map((r) => Number(r.low ?? r.close));
-  const periodEndClose = closes[closes.length - 1];
+  for (const row of rows) {
+    if (row.date < start) {
+      // Ordered by date asc, so the last row before `start` is the closest prior close.
+      priorCloseByTicker.set(row.ticker, Number(row.close));
+      continue;
+    }
+    const list = quarterRowsByTicker.get(row.ticker);
+    if (list) list.push(row);
+    else quarterRowsByTicker.set(row.ticker, [row]);
+  }
 
-  const priorRow = await db.stockPrice.findFirst({
-    where: { ticker, date: { lt: start } },
-    orderBy: { date: "desc" },
-    select: { close: true },
-  });
-  const priorClose = priorRow ? Number(priorRow.close) : null;
+  for (const [ticker, tickerRows] of quarterRowsByTicker) {
+    const lastRowDate = tickerRows[tickerRows.length - 1].date;
+    const staleDays = (end.getTime() - lastRowDate.getTime()) / (1000 * 60 * 60 * 24);
+    if (staleDays > STALE_TOLERANCE_DAYS) continue;
 
-  return {
-    quarterChangePct: priorClose && priorClose > 0 ? ((periodEndClose - priorClose) / priorClose) * 100 : null,
-    low: Math.min(...lows),
-    high: Math.max(...highs),
-    periodEndClose,
-  };
+    const closes = tickerRows.map((r) => Number(r.close));
+    const highs = tickerRows.map((r) => Number(r.high ?? r.close));
+    const lows = tickerRows.map((r) => Number(r.low ?? r.close));
+    const periodEndClose = closes[closes.length - 1];
+    const priorClose = priorCloseByTicker.get(ticker) ?? null;
+
+    result.set(ticker, {
+      quarterChangePct: priorClose && priorClose > 0 ? ((periodEndClose - priorClose) / priorClose) * 100 : null,
+      low: Math.min(...lows),
+      high: Math.max(...highs),
+      periodEndClose,
+    });
+  }
+
+  return result;
 }
 
 function formatPriceContext(pc: PriceContext): string {
@@ -368,11 +389,7 @@ async function buildChangeSet(tribeId: string, targetQuarter?: QuarterPoint) {
     ...addsSlice.map((r) => r.ticker),
     ...trimsSlice.map((r) => r.ticker),
   ].filter((t): t is string => Boolean(t)))];
-  const priceByTicker = new Map<string, PriceContext>();
-  await Promise.all(priceTickers.map(async (ticker) => {
-    const pc = await getQuarterPriceContext(ticker, latest.year, latest.quarter);
-    if (pc) priceByTicker.set(ticker, pc);
-  }));
+  const priceByTicker = await getQuarterPriceContexts(priceTickers, latest.year, latest.quarter);
 
   return {
     latest,

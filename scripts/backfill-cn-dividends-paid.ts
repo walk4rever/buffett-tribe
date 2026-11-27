@@ -95,6 +95,7 @@ async function main() {
   const companyQuery = getArg("--company");
   const all = hasFlag("--all");
   const dryRun = !hasFlag("--apply") || hasFlag("--dry-run");
+  const zeroUnreported = hasFlag("--zero-unreported");
   const limit = parseLimit();
 
   if ((!companyQuery && !all) || (companyQuery && all)) {
@@ -142,6 +143,34 @@ async function main() {
     const label = `${company.canonicalName} (${company.code})`;
     try {
       const records = fetchAkShareDividends(company.code);
+      if (zeroUnreported) {
+        const netIncomePeriods = await db.financial.findMany({
+          where: {
+            entityId: company.id,
+            periodType: "FY",
+            lineItem: "NetIncome",
+            periodEnd: { gte: new Date("2020-01-01T00:00:00.000Z") },
+          },
+          select: { periodEnd: true },
+        });
+        const recordedPeriods = new Set(records.map((r) => r.periodEnd));
+        for (const nip of netIncomePeriods) {
+          const pStr = periodKey(nip.periodEnd);
+          if (!recordedPeriods.has(pStr)) {
+            records.push({
+              periodEnd: pStr,
+              periodType: "FY",
+              lineItem: "DividendsPaid",
+              value: 0,
+              unit: "CNY",
+              mappingRule: "akshare:fhps-no-dividend-zero",
+              confidence: 0.9,
+              sourcePrecision: 1,
+            });
+            recordedPeriods.add(pStr);
+          }
+        }
+      }
       const existingRows = await db.financial.findMany({
         where: {
           entityId: company.id,

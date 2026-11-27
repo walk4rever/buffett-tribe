@@ -196,6 +196,10 @@ export async function archiveFilingArtifact(
   const label = `${params.kind} ${params.originalName}`;
   traceArchive(`  Artifact ${label}: start size=${formatBytes(params.body.length)} contentType=${params.contentType}`);
 
+  const hashStartedAt = Date.now();
+  const sha256 = crypto.createHash("sha256").update(params.body).digest("hex");
+  traceArchive(`  Artifact ${label}: hash ${formatSeconds(hashStartedAt)}s sha256=${sha256.slice(0, 12)}`);
+
   const lookupStartedAt = Date.now();
   const existing = await withArtifactDbRetry(`${label} lookup`, () =>
     db.filingArtifact.findUnique({
@@ -203,14 +207,10 @@ export async function archiveFilingArtifact(
     }),
   );
   traceArchive(`  Artifact ${label}: existing lookup ${formatSeconds(lookupStartedAt)}s`);
-  if (existing) {
+  if (existing && existing.sha256 === sha256) {
     traceArchive(`  Artifact ${label}: cache hit total=${formatSeconds(startedAt)}s`);
     return existing;
   }
-
-  const hashStartedAt = Date.now();
-  const sha256 = crypto.createHash("sha256").update(params.body).digest("hex");
-  traceArchive(`  Artifact ${label}: hash ${formatSeconds(hashStartedAt)}s sha256=${sha256.slice(0, 12)}`);
 
   const uploadStartedAt = Date.now();
   const publicUrl = await uploadToR2(objectKey, params.body, params.contentType);
